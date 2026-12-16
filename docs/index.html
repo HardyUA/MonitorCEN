@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>MonitorCEN — Скидки и сравнение цен (Сільпо, АТБ, ЕКО-маркет)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">₴</span>
+        <div>
+          <h1>SuperMarket Tracker</h1>
+          <p class="subtitle">Сільпо • АТБ • ЕКО-маркет — акции и честная цена за 1 кг / 1 л</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <label class="btn btn-secondary btn-file" title="Если АТБ включил Cloudflare — сохраните страницу акций из браузера и загрузите сюда">
+          Импорт HTML (АТБ)
+          <input type="file" id="atbFileInput" accept=".html,.htm" hidden />
+        </label>
+        <button id="syncAllBtn" class="btn btn-primary">Обновить все магазины</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="toast" class="toast hidden"></section>
+
+    <section class="store-cards" id="storeCards"></section>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="discounts">Лента акций и скидок</button>
+      <button class="tab" data-tab="compare">Сравнение цен за 1 кг / 1 л / 1 шт</button>
+    </nav>
+
+    <!-- TAB 1: DISCOUNTS -->
+    <section id="tab-discounts" class="tab-panel active">
+      <div class="filters-bar">
+        <div class="filter-group store-checks">
+          <label class="chip-check silpo"><input type="checkbox" value="silpo" checked /> Сільпо</label>
+          <label class="chip-check atb"><input type="checkbox" value="atb" checked /> АТБ</label>
+          <label class="chip-check ekomarket"><input type="checkbox" value="ekomarket" checked /> ЕКО-маркет</label>
+        </div>
+
+        <input
+          id="discountSearch"
+          type="search"
+          class="input search-input"
+          placeholder="Поиск (RU/UA): кофе, масло 82, молоко, курица..."
+        />
+
+        <select id="categorySelect" class="select">
+          <option value="">Все категории</option>
+        </select>
+
+        <select id="baseUnitSelect" class="select" title="Фильтр по базовой единице">
+          <option value="">Все единицы</option>
+          <option value="1 кг">За 1 кг</option>
+          <option value="1 л">За 1 л</option>
+          <option value="1 шт">За 1 шт</option>
+        </select>
+
+        <input
+          id="maxPriceInput"
+          type="number"
+          min="1"
+          step="10"
+          class="input max-price-input"
+          placeholder="До ₴"
+          title="Максимальная цена за упаковку"
+        />
+
+        <select id="sortSelect" class="select">
+          <option value="discount_desc">Скидка %: макс → мин</option>
+          <option value="discount_asc">Скидка %: мин → макс</option>
+          <option value="unit_price_asc">За 1 кг / 1 л / 1 шт: дешевле → дороже</option>
+          <option value="unit_price_desc">За 1 кг / 1 л / 1 шт: дороже → дешевле</option>
+          <option value="price_asc">Цена упаковки: дешевле → дороже</option>
+          <option value="price_desc">Цена упаковки: дороже → дешевле</option>
+          <option value="savings_desc">Макс. экономия (₴ за упаковку)</option>
+          <option value="savings_unit_desc">Макс. экономия (₴ за 1 кг / 1 л)</option>
+          <option value="brand_asc">По бренду (А → Я)</option>
+          <option value="title_asc">По названию (А → Я)</option>
+          <option value="updated_desc">Сначала недавно обновлённые</option>
+        </select>
+
+        <label class="range-wrap">
+          <span>Скидка от <strong id="minDiscountVal">0%</strong></span>
+          <input id="minDiscountRange" type="range" min="0" max="60" step="5" value="0" />
+        </label>
+      </div>
+
+      <div class="results-meta">
+        <span id="discountsCount">Загрузка...</span>
+      </div>
+
+      <div id="discountsGrid" class="product-grid"></div>
+
+      <div class="pagination-wrap">
+        <button id="loadMoreBtn" class="btn btn-secondary hidden">Показать ещё</button>
+      </div>
+    </section>
+
+    <!-- TAB 2: COMPARE -->
+    <section id="tab-compare" class="tab-panel">
+      <div class="compare-search-box">
+        <form id="compareForm" class="compare-form">
+          <input
+            id="compareInput"
+            type="search"
+            class="input compare-input"
+            placeholder="Введите бренд или товар: Jacobs, Масло Ферма, Молокія, молоко 2.5%, куриное филе, сахар..."
+            required
+          />
+          <button type="submit" class="btn btn-primary">Сравнить цены</button>
+        </form>
+
+        <div class="compare-options">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="liveSearchCheck" checked />
+            <span>Искать во всех онлайн-каталогах (акции + обычные цены)</span>
+          </label>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="promoOnlyCompareCheck" />
+            <span>Только товары со скидкой</span>
+          </label>
+        </div>
+
+        <div class="compare-toolbar">
+          <div class="compare-store-checks">
+            <label class="chip-check silpo"><input type="checkbox" value="silpo" checked /> Сільпо</label>
+            <label class="chip-check atb"><input type="checkbox" value="atb" checked /> АТБ</label>
+            <label class="chip-check ekomarket"><input type="checkbox" value="ekomarket" checked /> ЕКО-маркет</label>
+          </div>
+          <select id="compareUnitFilter" class="select">
+            <option value="">Все единицы</option>
+            <option value="1 кг">За 1 кг</option>
+            <option value="1 л">За 1 л</option>
+            <option value="1 шт">За 1 шт</option>
+          </select>
+          <select id="compareGroupSort" class="select">
+            <option value="smart">Карточки: умная сортировка</option>
+            <option value="spread_desc">Карточки: макс. разница цен (%)</option>
+            <option value="savings_unit_desc">Карточки: макс. экономия (₴ / кг, л)</option>
+            <option value="best_unit_asc">Карточки: дешевле за 1 кг / 1 л</option>
+            <option value="best_unit_desc">Карточки: дороже за 1 кг / 1 л</option>
+            <option value="best_price_asc">Карточки: дешевле за упаковку (₴)</option>
+            <option value="stores_desc">Карточки: сначала в 3 магазинах</option>
+            <option value="title_asc">Карточки: по бренду / названию (А → Я)</option>
+          </select>
+        </div>
+
+        <div class="quick-chips" id="quickChips">
+          <button type="button" class="quick-chip" data-q="якобс">Jacobs (кофе)</button>
+          <button type="button" class="quick-chip" data-q="Ферма масло">Масло Ферма</button>
+          <button type="button" class="quick-chip" data-q="Молокія молоко">Молокія</button>
+          <button type="button" class="quick-chip" data-q="Яготинське">Яготинське</button>
+          <button type="button" class="quick-chip" data-q="молоко 2.5">Молоко 2.5%</button>
+          <button type="button" class="quick-chip" data-q="куриное филе">Куриное филе</button>
+          <button type="button" class="quick-chip" data-q="олейна">Олейна</button>
+          <button type="button" class="quick-chip" data-q="сахар">Сахар</button>
+          <button type="button" class="quick-chip" data-q="яйца">Яйца</button>
+        </div>
+      </div>
+
+      <div id="compareSummary" class="results-meta"></div>
+      <div id="brandFacets" class="brand-facets hidden"></div>
+      <div id="storeLeadersSection" class="leaders-section hidden">
+        <h3 class="section-heading">Лучшая цена в каждом магазине (независимо от акции)</h3>
+        <div id="storeLeaders" class="leaders-grid"></div>
+      </div>
+
+      <div id="compareGroupsSection" class="hidden">
+        <h3 class="section-heading">Точное сравнение одинаковых товаров между разными магазинами</h3>
+        <div id="compareGroups" class="compare-groups"></div>
+      </div>
+
+      <div id="compareTableWrap" class="table-wrap hidden">
+        <div class="table-head-bar">
+          <h3>Все найденные предложения</h3>
+          <select id="compareTableSort" class="select">
+            <option value="unit_price_asc">За 1 кг / 1 л: дешевле → дороже</option>
+            <option value="unit_price_desc">За 1 кг / 1 л: дороже → дешевле</option>
+            <option value="price_asc">Цена упаковки: дешевле → дороже</option>
+            <option value="price_desc">Цена упаковки: дороже → дешевле</option>
+            <option value="discount_desc">Скидка %: макс → мин</option>
+            <option value="brand_asc">По бренду (А → Я)</option>
+            <option value="store_asc">По магазину (А → Я)</option>
+            <option value="title_asc">По названию (А → Я)</option>
+          </select>
+        </div>
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th class="sortable" data-sort-col="store">Магазин <span class="sort-arrow"></span></th>
+              <th class="sortable" data-sort-col="brand">Бренд <span class="sort-arrow"></span></th>
+              <th class="sortable" data-sort-col="title">Товар <span class="sort-arrow"></span></th>
+              <th>Фасовка</th>
+              <th class="sortable" data-sort-col="price">Цена <span class="sort-arrow"></span></th>
+              <th class="sortable active" data-sort-col="unit_price">За 1 кг / 1 л / 1 шт <span class="sort-arrow">▲</span></th>
+              <th class="sortable" data-sort-col="discount">Статус <span class="sort-arrow"></span></th>
+              <th>Ссылка</th>
+            </tr>
+          </thead>
+          <tbody id="compareTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>

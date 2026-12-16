@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+from typing import Optional
+
+from fastapi import APIRouter, File, Query, Request, UploadFile
+
+from app.models import (
+    CompareResponse,
+    DiscountsResponse,
+    StatsResponse,
+    StoreId,
+    SyncResult,
+)
+from app.services.matcher import build_comparison_view, build_query_plan
+
+router = APIRouter(prefix="/api", tags=["supermarket"])
+
+
+@router.get("/stats", response_model=StatsResponse)
+def get_stats(request: Request) -> StatsResponse:
+    db = request.app.state.db
+    stores, categories, total_items, total_promos = db.get_stats()
+    return StatsResponse(
+        stores=stores,
+        categories=categories,
+        total_items=total_items,
+        total_promos=total_promos,
+    )
+
+
+@router.get("/discounts", response_model=DiscountsResponse)
+def get_discounts(
+    request: Request,
+    stores: Optional[str] = Query(default=None, description="Comma-separated store ids"),
+    category: Optional[str] = Query(default=None),
+    base_unit: Optional[str] = Query(default=None),
+    min_discount: int = Query(default=0, ge=0, le=99),
+    max_price: Optional[float] = Query(default=None, gt=0),
+    q: Optional[str] = Query(default=None),
+    promo_only: bool = Query(default=True),
+    sort: str = Query(default="discount_desc"),
+    limit: int = Query(default=48, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> DiscountsResponse:
+    db = request.app.state.db
+    store_list = [s.strip() for s in stores.split(",") if s.strip()] if stores else None
+    term_groups: list[list[str]] = []
+    exclude_terms: list[str] = []
+    if q and q.strip():
+        term_groups, exclude_terms, _ = build_query_plan(q)
+
+    items, total = db.query_discounts(
+        stores=store_list,
+        category=category or None,
+        base_unit=base_unit or None,
+        min_discount=min_discount,
+        max_price=max_price,
+        term_groups=term_groups,
+        exclude_terms=exclude_terms,
+        promo_only=promo_only,
+        sort=sort,
+        limit=limit,
+        offset=offset,
+    )
+    return DiscountsResponse(total=total, limit=limit, offset=offset, items=items)
+
+
+@router.get("/compare", response_model=CompareResponse)
+async def compare_products(
+    request: Request,
+    q: str = Query(..., min_length=2),
+    stores: Optional[str] = Query(default=None),
+    brand: Optional[str] = Query(default=None),
+    base_unit: Optional[str] = Query(default=None),
+    promo_only: bool = Query(default=False),
+    live: bool = Query(default=True),
+) -> CompareResponse:
+    db = request.app.state.db
+    sync_service = request.app.state.sync_service
+
+    store_list: Optional[list[StoreId]] = None
+    if stores:
+        valid = {"silpo", "atb", "ekomarket"}
+        parsed = [s.strip() for s in stores.split(",") if s.strip() in valid]
+        if parsed:
+            store_list = parsed  # type: ignore[assignment]
+
+    term_groups, exclude_terms, uk_queries = build_query_plan(q)
+    live_errors: dict[str, str] = {}
+
+    if live and uk_queries:
+        _, live_errors = await sync_service.live_search_all(
+            uk_queries[0], stores=store_list, limit=80
+        )
+
+    raw_items = db.search_for_comparison(
+        term_groups=term_groups,
+        exclude_terms=exclude_terms,
+        stores=store_list,
+        promo_only=promo_only,
+        limit=400,
+    )
+    if base_unit:
+        raw_items = [it for it in raw_items if it.base_unit == base_unit]
+    active_items, store_leaders, brand_facets, groups = build_comparison_view(
+        raw_items, query=q, selected_brand=brand
+    )
+    return CompareResponse(
+        query=q,
+        uk_queries=uk_queries,
+        selected_brand=brand,
+        total_items=len(active_items),
+        store_leaders=store_leaders,
+        brands=brand_facets,
+        groups=groups,
+        items=active_items,
+        live_errors=live_errors,
+    )
+
+
+@router.post("/sync", response_model=list[SyncResult])
+async def trigger_sync(
+    request: Request,
+    store: str = Query(default="all"),
+    max_pages: Optional[int] = Query(default=None, ge=1, le=20),
+) -> list[SyncResult]:
+    sync_service = request.app.state.sync_service
+    if store == "all":
+        return await sync_service.sync_all(max_pages=max_pages)
+    if store in ("silpo", "atb", "ekomarket"):
+        res = await sync_service.sync_store(store, max_pages=max_pages)  # type: ignore[arg-type]
+        return [res]
+    return []
+
+
+@router.post("/import-html", response_model=SyncResult)
+async def import_html_snapshot(
+    request: Request,
+    file: UploadFile = File(...),
+) -> SyncResult:
+    sync_service = request.app.state.sync_service
+    raw_bytes = await file.read()
+    try:
+        html_text = raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        html_text = raw_bytes.decode("cp1251", errors="ignore")
+    return sync_service.import_atb_html(html_text)
