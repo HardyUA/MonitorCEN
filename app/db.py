@@ -11,6 +11,7 @@ from app.models import (
     NormalizedProduct,
     StoreId,
     StoreStats,
+    SubcategoryCount,
 )
 
 
@@ -27,11 +28,11 @@ class Database:
 
     def refresh_existing_normalization(self) -> None:
         from app.services.brands import extract_canonical_brand
-        from app.services.normalizer import fix_mixed_cyrillic
+        from app.services.normalizer import classify_category, fix_mixed_cyrillic
 
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT store, external_id, title, brand, category_unified, category_raw FROM products"
+                "SELECT store, external_id, title, brand, category_unified, subcategory, category_raw FROM products"
             ).fetchall()
             if not rows:
                 return
@@ -40,25 +41,40 @@ class Database:
                 clean_title = fix_mixed_cyrillic(r["title"])
                 clean_raw_brand = fix_mixed_cyrillic(r["brand"]) if r["brand"] else None
                 new_brand = extract_canonical_brand(clean_title, clean_raw_brand)
-                if clean_title != r["title"] or new_brand != r["brand"]:
+                new_cat, new_subcat = classify_category(r["category_raw"], clean_title)
+                if (
+                    clean_title != r["title"]
+                    or new_brand != r["brand"]
+                    or new_cat != r["category_unified"]
+                    or new_subcat != r["subcategory"]
+                ):
                     search_text = " ".join(
                         p
                         for p in [
                             clean_title,
                             new_brand or "",
-                            r["category_unified"],
+                            new_cat,
+                            new_subcat,
                             r["category_raw"] or "",
                         ]
                         if p
                     ).lower()
                     updates.append(
-                        (clean_title, new_brand, search_text, r["store"], r["external_id"])
+                        (
+                            clean_title,
+                            new_brand,
+                            new_cat,
+                            new_subcat,
+                            search_text,
+                            r["store"],
+                            r["external_id"],
+                        )
                     )
             if updates:
                 conn.executemany(
                     """
                     UPDATE products
-                    SET title = ?, brand = ?, search_text = ?
+                    SET title = ?, brand = ?, category_unified = ?, subcategory = ?, search_text = ?
                     WHERE store = ? AND external_id = ?
                     """,
                     updates,
@@ -82,6 +98,7 @@ class Database:
                     brand TEXT,
                     category_raw TEXT,
                     category_unified TEXT NOT NULL,
+                    subcategory TEXT NOT NULL DEFAULT 'Інше',
                     price REAL NOT NULL,
                     old_price REAL,
                     discount_pct INTEGER NOT NULL DEFAULT 0,
@@ -135,6 +152,17 @@ class Database:
                     ON sync_runs(store, id DESC);
                 """
             )
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(products)").fetchall()
+            }
+            if "subcategory" not in cols:
+                conn.execute(
+                    "ALTER TABLE products ADD COLUMN subcategory TEXT NOT NULL DEFAULT 'Інше'"
+                )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_products_cat_subcat ON products(category_unified, subcategory)"
+            )
 
     def upsert_products(self, products: Iterable[NormalizedProduct]) -> int:
         items = list(products)
@@ -165,17 +193,18 @@ class Database:
                 conn.execute(
                     """
                     INSERT INTO products (
-                        store, external_id, title, brand, category_raw, category_unified,
+                        store, external_id, title, brand, category_raw, category_unified, subcategory,
                         price, old_price, discount_pct, savings_uah, ratio_hint,
                         quantity_value, quantity_unit, quantity_display, base_unit,
                         unit_price, old_unit_price, promo_until, image_url, product_url,
                         in_stock, is_promo, search_text, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(store, external_id) DO UPDATE SET
                         title=excluded.title,
                         brand=excluded.brand,
                         category_raw=excluded.category_raw,
                         category_unified=excluded.category_unified,
+                        subcategory=excluded.subcategory,
                         price=excluded.price,
                         old_price=excluded.old_price,
                         discount_pct=excluded.discount_pct,
@@ -202,6 +231,7 @@ class Database:
                         item.brand,
                         item.category_raw,
                         item.category_unified,
+                        item.subcategory,
                         item.price,
                         item.old_price,
                         item.discount_pct or 0,
@@ -254,6 +284,7 @@ class Database:
             brand=row["brand"],
             category_raw=row["category_raw"],
             category_unified=row["category_unified"],
+            subcategory=row["subcategory"] if "subcategory" in row.keys() else "Інше",
             price=float(row["price"]),
             old_price=float(row["old_price"]) if row["old_price"] is not None else None,
             discount_pct=int(row["discount_pct"]),
@@ -298,6 +329,9 @@ class Database:
         self,
         stores: Optional[list[str]] = None,
         category: Optional[str] = None,
+        subcategory: Optional[str] = None,
+        brand: Optional[str] = None,
+        food_only: bool = False,
         base_unit: Optional[str] = None,
         min_discount: int = 0,
         max_price: Optional[float] = None,
@@ -308,6 +342,8 @@ class Database:
         limit: int = 48,
         offset: int = 0,
     ) -> tuple[list[NormalizedProduct], int]:
+        from app.services.normalizer import NON_FOOD_CATEGORIES
+
         where: list[str] = ["in_stock = 1"]
         params: list[object] = []
 
@@ -317,9 +353,19 @@ class Database:
             placeholders = ",".join("?" for _ in stores)
             where.append(f"store IN ({placeholders})")
             params.extend(stores)
+        if food_only:
+            nf_ph = ",".join("?" for _ in NON_FOOD_CATEGORIES)
+            where.append(f"category_unified NOT IN ({nf_ph})")
+            params.extend(sorted(NON_FOOD_CATEGORIES))
         if category:
             where.append("category_unified = ?")
             params.append(category)
+        if subcategory:
+            where.append("subcategory = ?")
+            params.append(subcategory)
+        if brand:
+            where.append("(brand = ? OR LOWER(COALESCE(brand, '')) = ?)")
+            params.extend([brand.strip(), brand.strip().lower()])
         if base_unit:
             where.append("base_unit = ?")
             params.append(base_unit)
@@ -370,6 +416,71 @@ class Database:
             ).fetchall()
 
         return [self._row_to_product(r) for r in rows], total
+
+    def query_top_brands(
+        self,
+        stores: Optional[list[str]] = None,
+        category: Optional[str] = None,
+        subcategory: Optional[str] = None,
+        food_only: bool = False,
+        base_unit: Optional[str] = None,
+        min_discount: int = 0,
+        max_price: Optional[float] = None,
+        term_groups: Optional[list[list[str]]] = None,
+        exclude_terms: Optional[list[str]] = None,
+        promo_only: bool = True,
+        limit: int = 18,
+    ) -> list[SubcategoryCount]:
+        from app.services.normalizer import NON_FOOD_CATEGORIES
+
+        where: list[str] = ["in_stock = 1", "brand IS NOT NULL", "brand != ''"]
+        params: list[object] = []
+        if promo_only:
+            where.append("(is_promo = 1 OR discount_pct > 0)")
+        if stores:
+            placeholders = ",".join("?" for _ in stores)
+            where.append(f"store IN ({placeholders})")
+            params.extend(stores)
+        if food_only:
+            nf_ph = ",".join("?" for _ in NON_FOOD_CATEGORIES)
+            where.append(f"category_unified NOT IN ({nf_ph})")
+            params.extend(sorted(NON_FOOD_CATEGORIES))
+        if category:
+            where.append("category_unified = ?")
+            params.append(category)
+        if subcategory:
+            where.append("subcategory = ?")
+            params.append(subcategory)
+        if base_unit:
+            where.append("base_unit = ?")
+            params.append(base_unit)
+        if min_discount > 0:
+            where.append("discount_pct >= ?")
+            params.append(min_discount)
+        if max_price is not None and max_price > 0:
+            where.append("price <= ?")
+            params.append(max_price)
+        if term_groups or exclude_terms:
+            s_clauses, s_params = self._build_search_clauses(
+                term_groups or [], exclude_terms or []
+            )
+            where.extend(s_clauses)
+            params.extend(s_params)
+
+        where_sql = " AND ".join(where)
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT brand AS name, COUNT(*) AS cnt
+                FROM products
+                WHERE {where_sql}
+                GROUP BY brand
+                ORDER BY cnt DESC, name ASC
+                LIMIT ?
+                """,
+                [*params, limit],
+            ).fetchall()
+        return [SubcategoryCount(name=r["name"], count=int(r["cnt"])) for r in rows]
 
     def search_for_comparison(
         self,
@@ -451,7 +562,28 @@ class Database:
                 ORDER BY cnt DESC, name ASC
                 """
             ).fetchall()
-            categories = [CategoryCount(name=r["name"], count=int(r["cnt"])) for r in cat_rows]
+            sub_rows = conn.execute(
+                """
+                SELECT category_unified AS cat, subcategory AS sub, COUNT(*) AS cnt
+                FROM products
+                WHERE in_stock = 1 AND (is_promo = 1 OR discount_pct > 0)
+                GROUP BY category_unified, subcategory
+                ORDER BY cnt DESC, sub ASC
+                """
+            ).fetchall()
+            subs_by_cat: dict[str, list[SubcategoryCount]] = {}
+            for sr in sub_rows:
+                subs_by_cat.setdefault(sr["cat"], []).append(
+                    SubcategoryCount(name=sr["sub"], count=int(sr["cnt"]))
+                )
+            categories = [
+                CategoryCount(
+                    name=r["name"],
+                    count=int(r["cnt"]),
+                    subcategories=subs_by_cat.get(r["name"], []),
+                )
+                for r in cat_rows
+            ]
 
             totals = conn.execute(
                 """

@@ -10,7 +10,189 @@ const state = {
   tableSortDir: "asc",
   staticMode: false,
   snapshot: null,
+  statsData: null,
+  selectedCategory: "",
+  selectedSubcategory: "",
+  selectedDiscountBrand: "",
+  foodOnly: false,
+  expandedCats: new Set(),
+  cart: [],
+  itemLookup: new Map(),
 };
+
+const CART_STORAGE_KEY = "monitorcen_cart_v1";
+const DEFAULT_NON_FOOD = new Set([
+  "Алкоголь",
+  "Побутова хімія та гігієна",
+  "Товари для тварин",
+  "Дім, іграшки та інше",
+]);
+
+function loadCart() {
+  try {
+    const raw = localStorage.getItem(CART_STORAGE_KEY);
+    state.cart = raw ? JSON.parse(raw) : [];
+  } catch (_) {
+    state.cart = [];
+  }
+  updateCartBadge();
+}
+
+function saveCart() {
+  try {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(state.cart));
+  } catch (_) {}
+  updateCartBadge();
+}
+
+function cartKey(p) {
+  return `${p.store}:${p.external_id}`;
+}
+
+function isInCart(p) {
+  const k = cartKey(p);
+  return state.cart.some((x) => x.key === k);
+}
+
+function updateCartBadge() {
+  const el = $("#cartBadge");
+  if (el) el.textContent = String(state.cart.reduce((acc, x) => acc + (x.qty || 1), 0));
+}
+
+function toggleCartItemByKey(key) {
+  const idx = state.cart.findIndex((x) => x.key === key);
+  if (idx >= 0) {
+    state.cart.splice(idx, 1);
+    saveCart();
+    showToast("Удалено из списка покупок");
+  } else {
+    const prod = state.itemLookup.get(key);
+    if (!prod) return;
+    state.cart.push({
+      key,
+      store: prod.store,
+      store_label: prod.store_label,
+      title: prod.title,
+      price: prod.price,
+      old_price: prod.old_price || null,
+      discount_pct: prod.discount_pct || 0,
+      savings_uah: prod.savings_uah || 0,
+      quantity_display: prod.quantity_display,
+      unit_price: prod.unit_price,
+      base_unit: prod.base_unit,
+      product_url: prod.product_url || "",
+      qty: 1,
+      bought: false,
+    });
+    saveCart();
+    showToast(`Добавлено в список: ${prod.title.slice(0, 42)}`);
+  }
+  // Sync button states across current DOM
+  $$(`[data-cart-key="${CSS.escape(key)}"]`).forEach((btn) => {
+    const inC = state.cart.some((x) => x.key === key);
+    btn.classList.toggle("in-cart", inC);
+    btn.textContent = inC ? "✓ В списке" : "+ В список";
+  });
+  renderCart();
+}
+
+function renderCart() {
+  const summaryEl = $("#cartSummary");
+  const groupsEl = $("#cartGroups");
+  if (!summaryEl || !groupsEl) return;
+
+  if (state.cart.length === 0) {
+    summaryEl.textContent = "Список покупок пуст. Нажимайте «+ В список» на карточках акций или в сравнении цен.";
+    groupsEl.innerHTML = "";
+    return;
+  }
+
+  let totalSum = 0;
+  let totalSavings = 0;
+  let totalCount = 0;
+  const byStore = {};
+  for (const it of state.cart) {
+    const q = it.qty || 1;
+    totalCount += q;
+    totalSum += it.price * q;
+    totalSavings += (it.savings_uah || 0) * q;
+    if (!byStore[it.store]) byStore[it.store] = [];
+    byStore[it.store].push(it);
+  }
+
+  summaryEl.innerHTML = `В списке: <strong>${totalCount} шт.</strong> • Итого: <strong>${fmtPrice(totalSum)}</strong>${
+    totalSavings > 0 ? ` • Экономия по акциям: <strong style="color:#34d399">−${fmtPrice(totalSavings)}</strong>` : ""
+  }`;
+
+  groupsEl.innerHTML = STORE_ORDER.filter((s) => byStore[s.id]?.length)
+    .map((s) => {
+      const list = byStore[s.id];
+      const stSum = list.reduce((a, x) => a + x.price * (x.qty || 1), 0);
+      const stSav = list.reduce((a, x) => a + (x.savings_uah || 0) * (x.qty || 1), 0);
+      const rows = list
+        .map((it) => {
+          const link = it.product_url
+            ? `<a href="${escapeHtml(it.product_url)}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">${escapeHtml(it.title)} ↗</a>`
+            : escapeHtml(it.title);
+          return `
+            <div class="cart-item-row ${it.bought ? "bought" : ""}">
+              <input type="checkbox" class="cart-bought-chk" data-key="${escapeHtml(it.key)}" ${it.bought ? "checked" : ""} />
+              <div>
+                <div>${link}</div>
+                <div style="font-size:11px;color:var(--muted)">${escapeHtml(it.quantity_display)} • ${fmtPrice(it.unit_price)} / ${escapeHtml(it.base_unit)}${it.discount_pct > 0 ? ` • -${it.discount_pct}%` : ""}</div>
+              </div>
+              <div class="qty-stepper">
+                <button type="button" class="cart-qty-btn" data-key="${escapeHtml(it.key)}" data-delta="-1">−</button>
+                <span>${it.qty || 1}</span>
+                <button type="button" class="cart-qty-btn" data-key="${escapeHtml(it.key)}" data-delta="1">+</button>
+              </div>
+              <strong>${fmtPrice(it.price * (it.qty || 1))}</strong>
+              <button type="button" class="btn btn-secondary btn-sm cart-del-btn" data-key="${escapeHtml(it.key)}">✕</button>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <div class="cart-store-group">
+          <div class="cart-store-head">
+            <span class="store-pill ${s.id}">${escapeHtml(s.label)} (${list.length})</span>
+            <span>Итого: <strong>${fmtPrice(stSum)}</strong>${stSav > 0 ? ` <small style="color:#34d399">(−${fmtPrice(stSav)})</small>` : ""}</span>
+          </div>
+          ${rows}
+        </div>
+      `;
+    })
+    .join("");
+
+  $$(".cart-bought-chk").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      const it = state.cart.find((x) => x.key === chk.dataset.key);
+      if (it) {
+        it.bought = chk.checked;
+        saveCart();
+        renderCart();
+      }
+    });
+  });
+  $$(".cart-qty-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const it = state.cart.find((x) => x.key === btn.dataset.key);
+      if (!it) return;
+      const next = (it.qty || 1) + Number(btn.dataset.delta);
+      if (next <= 0) {
+        state.cart = state.cart.filter((x) => x.key !== btn.dataset.key);
+      } else {
+        it.qty = next;
+      }
+      saveCart();
+      renderCart();
+    });
+  });
+  $$(".cart-del-btn").forEach((btn) => {
+    btn.addEventListener("click", () => toggleCartItemByKey(btn.dataset.key));
+  });
+}
 
 const GITHUB_ACTIONS_URL = "https://github.com/HardyUA/MonitorCEN/actions/workflows/pages.yml";
 
@@ -146,11 +328,14 @@ function staticQueryDiscounts(opts) {
   const all = (state.snapshot && state.snapshot.items) || [];
   const plan = opts.q ? staticBuildQueryPlan(opts.q) : { termGroups: [], excludeTerms: [] };
   const storeSet = opts.stores && opts.stores.length ? new Set(opts.stores) : null;
+  const nonFood = new Set((state.snapshot && state.snapshot.non_food_categories) || [...DEFAULT_NON_FOOD]);
 
-  const filtered = all.filter((it) => {
+  const baseFiltered = all.filter((it) => {
     if (opts.promoOnly && !(it.is_promo || it.discount_pct > 0)) return false;
     if (storeSet && !storeSet.has(it.store)) return false;
+    if (opts.foodOnly && nonFood.has(it.category_unified)) return false;
     if (opts.category && it.category_unified !== opts.category) return false;
+    if (opts.subcategory && (it.subcategory || "Інше") !== opts.subcategory) return false;
     if (opts.baseUnit && it.base_unit !== opts.baseUnit) return false;
     if (opts.minDiscount > 0 && (it.discount_pct || 0) < opts.minDiscount) return false;
     if (opts.maxPrice > 0 && it.price > opts.maxPrice) return false;
@@ -159,6 +344,20 @@ function staticQueryDiscounts(opts) {
     }
     return true;
   });
+
+  // Compute top brands within the current category/subcategory scope
+  const bCounts = new Map();
+  for (const it of baseFiltered) {
+    if (it.brand) bCounts.set(it.brand, (bCounts.get(it.brand) || 0) + 1);
+  }
+  const top_brands = [...bCounts.entries()]
+    .sort((a, b) => (b[1] - a[1]) || a[0].localeCompare(b[0], "uk"))
+    .slice(0, 18)
+    .map(([name, count]) => ({ name, count }));
+
+  const filtered = opts.brand
+    ? baseFiltered.filter((it) => it.brand && it.brand.toLowerCase() === opts.brand.toLowerCase())
+    : baseFiltered;
 
   const s = opts.sort || "discount_desc";
   filtered.sort((a, b) => {
@@ -188,6 +387,7 @@ function staticQueryDiscounts(opts) {
     limit: opts.limit,
     offset: opts.offset,
     items: filtered.slice(opts.offset, opts.offset + opts.limit),
+    top_brands,
   };
 }
 
@@ -491,17 +691,214 @@ async function fetchStats() {
   });
 
   // Populate category select preserving selection
+  state.statsData = data;
   const catSelect = $("#categorySelect");
-  const prevCat = catSelect.value;
+  const prevCat = state.selectedCategory || catSelect.value;
   catSelect.innerHTML =
     `<option value="">Все категории (${data.total_promos})</option>` +
     data.categories
       .map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${c.count})</option>`)
       .join("");
   catSelect.value = prevCat;
+  renderCatalogTree();
+  renderSubcatBar();
+}
+
+function closeMobileCatalog() {
+  $("#catalogSidebar")?.classList.remove("open");
+  $("#catalogBackdrop")?.classList.add("hidden");
+}
+
+function selectCategory(cat, subcat = "") {
+  state.selectedCategory = cat || "";
+  state.selectedSubcategory = subcat || "";
+  state.selectedDiscountBrand = "";
+  if (cat) state.expandedCats.add(cat);
+  const sel = $("#categorySelect");
+  if (sel) sel.value = state.selectedCategory;
+  renderCatalogTree();
+  renderSubcatBar();
+  renderActiveFilters();
+  closeMobileCatalog();
+  loadDiscounts(false);
+}
+
+function renderCatalogTree() {
+  const treeEl = $("#catalogTree");
+  const data = state.statsData;
+  if (!treeEl || !data) return;
+
+  const nonFood = new Set((state.snapshot && state.snapshot.non_food_categories) || [...DEFAULT_NON_FOOD]);
+  const cats = state.foodOnly
+    ? data.categories.filter((c) => !nonFood.has(c.name))
+    : data.categories;
+
+  const allActive = !state.selectedCategory ? "active" : "";
+  const nodes = [
+    `<button type="button" class="cat-btn ${allActive}" data-cat=""><span>Все категории</span><span class="cat-count">${data.total_promos}</span></button>`,
+    ...cats.map((c) => {
+      const isCatAct = state.selectedCategory === c.name && !state.selectedSubcategory;
+      const isExpanded = state.expandedCats.has(c.name) || state.selectedCategory === c.name;
+      const subs = c.subcategories || [];
+      const hasSubs = subs.length > 1;
+      const subHtml =
+        hasSubs && isExpanded
+          ? `<div class="subcat-list">${subs
+              .map((sc) => {
+                const isSubAct = state.selectedCategory === c.name && state.selectedSubcategory === sc.name;
+                return `<button type="button" class="subcat-btn ${isSubAct ? "active" : ""}" data-cat="${escapeHtml(c.name)}" data-sub="${escapeHtml(sc.name)}"><span>${escapeHtml(sc.name)}</span><span class="cat-count">${sc.count}</span></button>`;
+              })
+              .join("")}</div>`
+          : "";
+      return `
+        <div class="cat-node">
+          <div class="cat-row">
+            ${hasSubs ? `<button type="button" class="cat-toggle-btn" data-toggle-cat="${escapeHtml(c.name)}">${isExpanded ? "▾" : "▸"}</button>` : `<span style="width:22px"></span>`}
+            <button type="button" class="cat-btn ${isCatAct ? "active" : ""}" data-cat="${escapeHtml(c.name)}">
+              <span>${escapeHtml(c.name)}</span>
+              <span class="cat-count">${c.count}</span>
+            </button>
+          </div>
+          ${subHtml}
+        </div>
+      `;
+    }),
+  ];
+  treeEl.innerHTML = nodes.join("");
+
+  $$("#catalogTree .cat-toggle-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const c = btn.dataset.toggleCat;
+      if (state.expandedCats.has(c)) state.expandedCats.delete(c);
+      else state.expandedCats.add(c);
+      renderCatalogTree();
+    });
+  });
+  $$("#catalogTree .cat-btn").forEach((btn) => {
+    btn.addEventListener("click", () => selectCategory(btn.dataset.cat, ""));
+  });
+  $$("#catalogTree .subcat-btn").forEach((btn) => {
+    btn.addEventListener("click", () => selectCategory(btn.dataset.cat, btn.dataset.sub));
+  });
+}
+
+function renderSubcatBar() {
+  const bar = $("#subcatBar");
+  if (!bar || !state.statsData) return;
+  if (!state.selectedCategory) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+  const catObj = state.statsData.categories.find((c) => c.name === state.selectedCategory);
+  const subs = catObj?.subcategories || [];
+  if (subs.length <= 1) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+  bar.classList.remove("hidden");
+  bar.innerHTML = [
+    `<button type="button" class="subcat-chip ${!state.selectedSubcategory ? "active" : ""}" data-sub="">Все в «${escapeHtml(state.selectedCategory)}» (${catObj.count})</button>`,
+    ...subs.map(
+      (sc) =>
+        `<button type="button" class="subcat-chip ${state.selectedSubcategory === sc.name ? "active" : ""}" data-sub="${escapeHtml(sc.name)}">${escapeHtml(sc.name)} (${sc.count})</button>`
+    ),
+  ].join("");
+  $$("#subcatBar .subcat-chip").forEach((btn) => {
+    btn.addEventListener("click", () => selectCategory(state.selectedCategory, btn.dataset.sub));
+  });
+}
+
+function renderDiscountBrandsBar(topBrands) {
+  const bar = $("#discountBrandBar");
+  if (!bar) return;
+  if (!topBrands || topBrands.length === 0) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+  bar.classList.remove("hidden");
+  bar.innerHTML = [
+    `<button type="button" class="subcat-chip ${!state.selectedDiscountBrand ? "active" : ""}" data-b="">Все бренды</button>`,
+    ...topBrands.map(
+      (b) =>
+        `<button type="button" class="subcat-chip ${state.selectedDiscountBrand.toLowerCase() === b.name.toLowerCase() ? "active" : ""}" data-b="${escapeHtml(b.name)}">${escapeHtml(b.name)} (${b.count})</button>`
+    ),
+  ].join("");
+  $$("#discountBrandBar .subcat-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selectedDiscountBrand = btn.dataset.b || "";
+      renderActiveFilters();
+      loadDiscounts(false);
+    });
+  });
+}
+
+function renderActiveFilters() {
+  const bar = $("#activeFiltersBar");
+  if (!bar) return;
+  const chips = [];
+  if (state.foodOnly) {
+    chips.push(`<button type="button" class="active-chip" data-clear="food">🍎 Только продукты ✕</button>`);
+  }
+  if (state.selectedCategory) {
+    const label = state.selectedSubcategory
+      ? `${state.selectedCategory} › ${state.selectedSubcategory}`
+      : state.selectedCategory;
+    chips.push(`<button type="button" class="active-chip" data-clear="cat">${escapeHtml(label)} ✕</button>`);
+  }
+  if (state.selectedDiscountBrand) {
+    chips.push(`<button type="button" class="active-chip" data-clear="brand">Бренд: ${escapeHtml(state.selectedDiscountBrand)} ✕</button>`);
+  }
+  const minD = Number($("#minDiscountRange")?.value || 0);
+  if (minD > 0) {
+    chips.push(`<button type="button" class="active-chip" data-clear="disc">Скидка ≥ ${minD}% ✕</button>`);
+  }
+  if (chips.length === 0) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+  chips.push(`<button type="button" class="active-chip reset" data-clear="all">Сбросить всё</button>`);
+  bar.classList.remove("hidden");
+  bar.innerHTML = chips.join("");
+  $$("#activeFiltersBar .active-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.clear;
+      if (k === "food" || k === "all") {
+        state.foodOnly = false;
+        $("#foodOnlyChip")?.classList.remove("active");
+      }
+      if (k === "cat" || k === "all") {
+        state.selectedCategory = "";
+        state.selectedSubcategory = "";
+        $("#categorySelect").value = "";
+      }
+      if (k === "brand" || k === "all") state.selectedDiscountBrand = "";
+      if (k === "disc" || k === "all") {
+        $("#minDiscountRange").value = "0";
+        $("#minDiscountVal").textContent = "0%";
+        $("#hotDealsChip")?.classList.remove("active");
+      }
+      if (k === "all") {
+        $("#discountSearch").value = "";
+        $("#baseUnitSelect").value = "";
+        $("#maxPriceInput").value = "";
+      }
+      renderCatalogTree();
+      renderSubcatBar();
+      renderActiveFilters();
+      loadDiscounts(false);
+    });
+  });
 }
 
 function renderProductCard(p) {
+  const key = cartKey(p);
+  state.itemLookup.set(key, p);
+  const inC = isInCart(p);
   const imgInner = p.image_url
     ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.title)}" loading="lazy" />`
     : `<div style="color:#64748b;font-size:12px;">Нет фото</div>`;
@@ -520,8 +917,9 @@ function renderProductCard(p) {
     : `<span class="card-title">`;
   const linkClose = p.product_url ? `</a>` : `</span>`;
   const storeBtnHtml = p.product_url
-    ? `<a class="product-link-btn" href="${escapeHtml(p.product_url)}" target="_blank" rel="noopener noreferrer">Открыть в ${escapeHtml(p.store_label)} ↗</a>`
+    ? `<a class="product-link-btn" href="${escapeHtml(p.product_url)}" target="_blank" rel="noopener noreferrer">В ${escapeHtml(p.store_label)} ↗</a>`
     : "";
+  const subLabel = p.subcategory && p.subcategory !== "Інше" ? p.subcategory : p.category_unified;
 
   return `
     <article class="product-card">
@@ -532,7 +930,7 @@ function renderProductCard(p) {
       </div>
       <div class="card-body">
         <div class="card-cat">
-          <span>${escapeHtml(p.category_unified)}</span>
+          <span>${escapeHtml(subLabel)}</span>
           ${untilHtml}
         </div>
         ${linkOpen}${escapeHtml(p.title)}${linkClose}
@@ -544,7 +942,10 @@ function renderProductCard(p) {
           <span>${escapeHtml(p.quantity_display)}</span>
           <strong>${fmtPrice(p.unit_price)} / ${escapeHtml(p.base_unit)}</strong>
         </div>
-        ${storeBtnHtml}
+        <div class="card-actions-row">
+          ${storeBtnHtml}
+          <button type="button" class="add-cart-btn ${inC ? "in-cart" : ""}" data-cart-key="${escapeHtml(key)}">${inC ? "✓ В списке" : "+ В список"}</button>
+        </div>
       </div>
     </article>
   `;
@@ -557,21 +958,27 @@ async function loadDiscounts(append = false) {
   }
 
   const stores = getSelectedStores();
+  const cat = state.selectedCategory || $("#categorySelect").value;
+  const subcat = state.selectedSubcategory;
+  const brand = state.selectedDiscountBrand;
+  const unit = $("#baseUnitSelect").value;
+  const maxPrice = $("#maxPriceInput").value.trim();
+  const q = $("#discountSearch").value.trim();
+
   const params = new URLSearchParams({
     limit: String(state.limit),
     offset: String(state.offset),
     min_discount: $("#minDiscountRange").value,
     sort: $("#sortSelect").value,
     promo_only: "true",
+    food_only: String(state.foodOnly),
   });
   if (stores.length > 0) params.set("stores", stores.join(","));
-  const cat = $("#categorySelect").value;
   if (cat) params.set("category", cat);
-  const unit = $("#baseUnitSelect").value;
+  if (subcat) params.set("subcategory", subcat);
+  if (brand) params.set("brand", brand);
   if (unit) params.set("base_unit", unit);
-  const maxPrice = $("#maxPriceInput").value.trim();
   if (maxPrice && Number(maxPrice) > 0) params.set("max_price", maxPrice);
-  const q = $("#discountSearch").value.trim();
   if (q) params.set("q", q);
 
   let data;
@@ -579,6 +986,9 @@ async function loadDiscounts(append = false) {
     data = staticQueryDiscounts({
       stores,
       category: cat,
+      subcategory: subcat,
+      brand,
+      foodOnly: state.foodOnly,
       baseUnit: unit,
       minDiscount: Number($("#minDiscountRange").value || 0),
       maxPrice: maxPrice ? Number(maxPrice) : 0,
@@ -595,12 +1005,20 @@ async function loadDiscounts(append = false) {
   state.total = data.total;
   state.items = append ? state.items.concat(data.items) : data.items;
 
+  if (!append) {
+    renderDiscountBrandsBar(data.top_brands || []);
+    renderActiveFilters();
+  }
+
   $("#discountsCount").textContent =
     data.total > 0
       ? `Найдено акций: ${data.total} (показано ${state.items.length})`
-      : "Акции не найдены. Нажмите «Обновить все магазины» или ослабьте фильтры.";
+      : "Акции не найдены. Ослабьте фильтры или выберите другую категорию.";
 
   $("#discountsGrid").innerHTML = state.items.map(renderProductCard).join("");
+  $$("#discountsGrid .add-cart-btn").forEach((btn) => {
+    btn.addEventListener("click", () => toggleCartItemByKey(btn.dataset.cartKey));
+  });
 
   const loadMoreBtn = $("#loadMoreBtn");
   if (state.items.length < state.total) {
@@ -683,6 +1101,9 @@ function renderStoreSlot(storeId, storeLabel, offer, isBest, extraCount = 0) {
     offer.old_price && offer.old_price > offer.price
       ? `<span class="price-old">${fmtPrice(offer.old_price)}</span>`
       : "";
+  const key = cartKey(offer);
+  state.itemLookup.set(key, offer);
+  const inC = isInCart(offer);
   const extraHtml =
     extraCount > 0 ? `<div class="slot-extra">+ ещё ${extraCount} фасовк. в этом магазине</div>` : "";
   const linkBtn = offer.product_url
@@ -704,7 +1125,10 @@ function renderStoreSlot(storeId, storeLabel, offer, isBest, extraCount = 0) {
         ${isBest ? `<span style="font-size:11px;color:#34d399;font-weight:700">★ Выгоднее</span>` : ""}
       </div>
       ${extraHtml}
-      ${linkBtn}
+      <div class="card-actions-row">
+        ${linkBtn}
+        <button type="button" class="add-cart-btn ${inC ? "in-cart" : ""}" data-cart-key="${escapeHtml(key)}">${inC ? "✓ В списке" : "+ В список"}</button>
+      </div>
     </div>
   `;
 }
@@ -947,7 +1371,79 @@ function bindEvents() {
   $$(".store-checks input").forEach((el) =>
     el.addEventListener("change", () => loadDiscounts(false))
   );
-  $("#categorySelect").addEventListener("change", () => loadDiscounts(false));
+  $("#categorySelect").addEventListener("change", (e) => selectCategory(e.target.value, ""));
+  $("#foodOnlyChip").addEventListener("click", () => {
+    state.foodOnly = !state.foodOnly;
+    $("#foodOnlyChip").classList.toggle("active", state.foodOnly);
+    const nonFood = new Set((state.snapshot && state.snapshot.non_food_categories) || [...DEFAULT_NON_FOOD]);
+    if (state.foodOnly && nonFood.has(state.selectedCategory)) {
+      state.selectedCategory = "";
+      state.selectedSubcategory = "";
+      $("#categorySelect").value = "";
+    }
+    renderCatalogTree();
+    renderSubcatBar();
+    renderActiveFilters();
+    loadDiscounts(false);
+  });
+  $("#hotDealsChip").addEventListener("click", () => {
+    const active = $("#hotDealsChip").classList.toggle("active");
+    $("#minDiscountRange").value = active ? "40" : "0";
+    $("#minDiscountVal").textContent = active ? "40%" : "0%";
+    renderActiveFilters();
+    loadDiscounts(false);
+  });
+  $("#toggleCatalogBtn").addEventListener("click", () => {
+    $("#catalogSidebar").classList.add("open");
+    $("#catalogBackdrop").classList.remove("hidden");
+  });
+  $("#closeCatalogBtn").addEventListener("click", closeMobileCatalog);
+  $("#catalogBackdrop").addEventListener("click", closeMobileCatalog);
+
+  $("#copyCartBtn").addEventListener("click", async () => {
+    if (!state.cart.length) return;
+    const lines = [];
+    for (const s of STORE_ORDER) {
+      const list = state.cart.filter((x) => x.store === s.id);
+      if (!list.length) continue;
+      const sum = list.reduce((a, x) => a + x.price * (x.qty || 1), 0);
+      lines.push(`=== ${s.label} (${fmtPrice(sum)}) ===`);
+      for (const it of list) {
+        lines.push(`${it.bought ? "[x]" : "[ ]"} ${it.title} x${it.qty || 1} — ${fmtPrice(it.price * (it.qty || 1))}`);
+      }
+      lines.push("");
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showToast("Список покупок скопирован в буфер обмена");
+    } catch (_) {
+      showToast("Не удалось скопировать список", "warn");
+    }
+  });
+  $("#clearBoughtBtn").addEventListener("click", () => {
+    state.cart = state.cart.filter((x) => !x.bought);
+    saveCart();
+    renderCart();
+  });
+  $("#clearCartBtn").addEventListener("click", () => {
+    state.cart = [];
+    saveCart();
+    renderCart();
+    loadDiscounts(false);
+  });
+
+  // Delegate compare slot cart button clicks
+  $("#tab-compare").addEventListener("click", (e) => {
+    const btn = e.target.closest(".add-cart-btn");
+    if (btn && btn.dataset.cartKey) toggleCartItemByKey(btn.dataset.cartKey);
+  });
+
+  // Back to top button
+  const btt = $("#backToTopBtn");
+  window.addEventListener("scroll", () => {
+    if (btt) btt.classList.toggle("hidden", window.scrollY < 450);
+  });
+  if (btt) btt.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
   $("#baseUnitSelect").addEventListener("change", () => loadDiscounts(false));
   $("#sortSelect").addEventListener("change", () => loadDiscounts(false));
   $("#maxPriceInput").addEventListener("input", () => {
@@ -1052,8 +1548,10 @@ async function detectMode() {
 }
 
 (async function init() {
+  loadCart();
   bindEvents();
   await detectMode();
   await fetchStats();
   await loadDiscounts(false);
+  renderCart();
 })();

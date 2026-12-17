@@ -33,6 +33,7 @@ class RawProduct(BaseModel):
 class NormalizedProduct(RawProduct):
     store_label: str = ""
     category_unified: str = "Інше"
+    subcategory: str = "Інше"
     quantity_value: float = 1.0
     quantity_unit: str = "pcs"
     quantity_display: str = "1 шт"
@@ -83,11 +84,17 @@ class CompareResponse(BaseModel):
     live_errors: dict[str, str] = Field(default_factory=dict)
 
 
+class SubcategoryCount(BaseModel):
+    name: str
+    count: int
+
+
 class DiscountsResponse(BaseModel):
     total: int
     limit: int
     offset: int
     items: list[NormalizedProduct]
+    top_brands: list[SubcategoryCount] = Field(default_factory=list)
 
 
 class SyncResult(BaseModel):
@@ -114,6 +121,7 @@ class StoreStats(BaseModel):
 class CategoryCount(BaseModel):
     name: str
     count: int
+    subcategories: list[SubcategoryCount] = Field(default_factory=list)
 
 
 class StatsResponse(BaseModel):

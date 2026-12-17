@@ -161,3 +161,36 @@ def test_all_discount_sort_modes_and_base_unit_filter(tmp_path):
     assert r_l.status_code == 200
     assert r_l.json()["total"] == 1
     assert r_l.json()["items"][0]["base_unit"] == "1 л"
+
+
+def test_subcategory_brand_and_food_only_filters(tmp_path):
+    app = create_app(db_path=tmp_path / "subcat_test.db")
+    p_milk = normalize_product(
+        SilpoParser.parse_item(
+            {"externalProductId": 10, "title": "Молоко Яготинське 2,5%", "price": 45.0, "oldPrice": 60.0, "displayRatio": "900 мл"},
+            force_promo=True,
+        )
+    )
+    p_finish = normalize_product(
+        SilpoParser.parse_item(
+            {"externalProductId": 11, "title": "Капсули для посудомийних машин Finish Ultimate Plus", "price": 500.0, "oldPrice": 900.0, "displayRatio": "60 шт"},
+            force_promo=True,
+        )
+    )
+    app.state.db.upsert_products([p_milk, p_finish])
+    client = TestClient(app)
+
+    # Stats include subcategories tree
+    st = client.get("/api/stats").json()
+    dairy = next(c for c in st["categories"] if c["name"] == "Молочні продукти та яйця")
+    assert any(sc["name"] == "Молоко" and sc["count"] == 1 for sc in dairy["subcategories"])
+
+    # food_only excludes household chemicals
+    r_food = client.get("/api/discounts", params={"food_only": "true"}).json()
+    assert r_food["total"] == 1
+    assert r_food["items"][0]["subcategory"] == "Молоко"
+    assert r_food["top_brands"][0]["name"] == "Яготинське"
+
+    # Subcategory + brand filtering
+    r_sub = client.get("/api/discounts", params={"category": "Молочні продукти та яйця", "subcategory": "Молоко", "brand": "Яготинське"}).json()
+    assert r_sub["total"] == 1

@@ -77,3 +77,12 @@ def test_fallback_product_url_generated_when_missing():
     )
     assert p.product_url is not None
     assert p.product_url.startswith("https://silpo.ua/search?find=")
+
+
+def test_subcategory_classification():
+    from app.services.normalizer import classify_category
+
+    assert classify_category(None, "Молоко Яготинське 2,5% 900 мл") == ("Молочні продукти та яйця", "Молоко")
+    assert classify_category(None, "Масло вершкове Ферма Екстра 82% 180 г") == ("Молочні продукти та яйця", "Масло та маргарин")
+    assert classify_category(None, "Капсули для посудомийних машин Finish Ultimate Plus") == ("Побутова хімія та гігієна", "Для посуду та прибирання")
+    assert classify_category(None, "Корм для котів Whiskas з куркою 85 г") == ("Товари для тварин", "Для котів")

@@ -38,10 +38,17 @@
     <nav class="tabs">
       <button class="tab active" data-tab="discounts">Лента акций и скидок</button>
       <button class="tab" data-tab="compare">Сравнение цен за 1 кг / 1 л / 1 шт</button>
+      <button class="tab" data-tab="cart">🛒 Список покупок <span id="cartBadge" class="tab-badge">0</span></button>
     </nav>
 
     <!-- TAB 1: DISCOUNTS -->
     <section id="tab-discounts" class="tab-panel active">
+      <div class="quick-nav-bar">
+        <button type="button" id="toggleCatalogBtn" class="btn btn-secondary mobile-only">📂 Каталог и подсписки</button>
+        <button type="button" id="foodOnlyChip" class="quick-filter-chip" title="Скрыть бытовую химию, игрушки, декор, товары для животных и алкоголь">🍎 Только продукты</button>
+        <button type="button" id="hotDealsChip" class="quick-filter-chip">🔥 Скидки 40%+</button>
+      </div>
+
       <div class="filters-bar">
         <div class="filter-group store-checks">
           <label class="chip-check silpo"><input type="checkbox" value="silpo" checked /> Сільпо</label>
@@ -97,14 +104,32 @@
         </label>
       </div>
 
-      <div class="results-meta">
-        <span id="discountsCount">Загрузка...</span>
-      </div>
+      <div id="activeFiltersBar" class="active-filters-bar hidden"></div>
 
-      <div id="discountsGrid" class="product-grid"></div>
+      <div id="catalogBackdrop" class="catalog-backdrop hidden"></div>
+      <div class="catalog-layout">
+        <aside id="catalogSidebar" class="catalog-sidebar">
+          <div class="catalog-sidebar-head">
+            <strong>📂 Каталог</strong>
+            <button type="button" id="closeCatalogBtn" class="btn btn-secondary btn-sm mobile-only">✕</button>
+          </div>
+          <div id="catalogTree" class="catalog-tree"></div>
+        </aside>
 
-      <div class="pagination-wrap">
-        <button id="loadMoreBtn" class="btn btn-secondary hidden">Показать ещё</button>
+        <div class="catalog-main">
+          <div id="subcatBar" class="subcat-bar hidden"></div>
+          <div id="discountBrandBar" class="brand-subbar hidden"></div>
+
+          <div class="results-meta">
+            <span id="discountsCount">Загрузка...</span>
+          </div>
+
+          <div id="discountsGrid" class="product-grid"></div>
+
+          <div class="pagination-wrap">
+            <button id="loadMoreBtn" class="btn btn-secondary hidden">Показать ещё</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -213,7 +238,22 @@
         </table>
       </div>
     </section>
+
+    <!-- TAB 3: SHOPPING LIST -->
+    <section id="tab-cart" class="tab-panel">
+      <div class="cart-header-box">
+        <div id="cartSummary" class="cart-summary">Список покупок пуст. Нажимайте «+ В список» на нужных товарах.</div>
+        <div class="cart-actions">
+          <button type="button" id="copyCartBtn" class="btn btn-primary btn-sm">📋 Скопировать список</button>
+          <button type="button" id="clearBoughtBtn" class="btn btn-secondary btn-sm">Удалить купленные</button>
+          <button type="button" id="clearCartBtn" class="btn btn-secondary btn-sm">Очистить всё</button>
+        </div>
+      </div>
+      <div id="cartGroups" class="cart-groups"></div>
+    </section>
   </main>
+
+  <button type="button" id="backToTopBtn" class="back-to-top hidden" title="Наверх">↑</button>
 
   <script src="./app.js"></script>
 </body>

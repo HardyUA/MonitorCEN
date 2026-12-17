@@ -14,8 +14,9 @@ sys.path.insert(0, str(BASE_DIR))
 from app.config import settings
 from app.db import Database
 from app.models import NormalizedProduct, STORE_LABELS
-from app.services.brands import BRAND_ALIAS_LOOKUP, PRIVATE_LABEL_STORES
+from app.services.brands import BRAND_ALIAS_LOOKUP, PRIVATE_LABEL_STORES, extract_canonical_brand
 from app.services.matcher import _SYNONYMS
+from app.services.normalizer import NON_FOOD_CATEGORIES, classify_category
 from app.services.sync import SyncService
 
 DOCS_DIR = BASE_DIR / "docs"
@@ -69,7 +70,9 @@ def _kyiv_timestamp() -> str:
     return kyiv_now.strftime("%d.%m.%Y %H:%M")
 
 
-async def build_snapshot(pages: int, include_staples: bool) -> None:
+async def build_snapshot(
+    pages: int, include_staples: bool, reclassify_only: bool = False
+) -> None:
     prev_by_store = _load_previous_items()
     db_path = BASE_DIR / "data" / "export_temp.db"
     if db_path.exists():
@@ -78,34 +81,57 @@ async def build_snapshot(pages: int, include_staples: bool) -> None:
     db = Database(db_path)
     sync_service = SyncService(db, settings)
 
-    print(f"Syncing promotions (max_pages={pages})...")
-    results = await sync_service.sync_all(max_pages=pages)
-    failed_stores: set[str] = set()
-    for r in results:
-        print(f"  {r.store_label}: status={r.status}, items={r.items_count}, msg={r.message}")
-        if r.status != "ok" or r.items_count == 0:
-            failed_stores.add(r.store)
+    if reclassify_only and prev_by_store:
+        print("Reclassifying existing snapshot items into categories & subcategories...")
+        reclassified: list[NormalizedProduct] = []
+        for items in prev_by_store.values():
+            for it in items:
+                cat, sub = classify_category(it.category_raw, it.title)
+                it.category_unified = cat
+                it.subcategory = sub
+                it.brand = extract_canonical_brand(it.title, it.brand)
+                reclassified.append(it)
+        db.upsert_products(reclassified)
+        for st_id, items in prev_by_store.items():
+            promos = sum(1 for x in items if x.is_promo or (x.discount_pct or 0) > 0)
+            db.record_sync_run(
+                store=st_id,  # type: ignore[arg-type]
+                started_at=_kyiv_timestamp(),
+                finished_at=_kyiv_timestamp(),
+                status="ok",
+                items_count=len(items),
+                promo_count=promos,
+                message=f"Обновлено {len(items)} товаров ({promos} со скидкой)",
+            )
+    else:
+        print(f"Syncing promotions (max_pages={pages})...")
+        results = await sync_service.sync_all(max_pages=pages)
+        failed_stores: set[str] = set()
+        for r in results:
+            print(f"  {r.store_label}: status={r.status}, items={r.items_count}, msg={r.message}")
+            if r.status != "ok" or r.items_count == 0:
+                failed_stores.add(r.store)
 
-    if include_staples:
-        print(f"Fetching regular + promo staples ({len(STAPLE_QUERIES)} queries)...")
-        active_stores = [s for s in ("silpo", "atb", "ekomarket") if s not in failed_stores]
-        if active_stores:
-            for i in range(0, len(STAPLE_QUERIES), 4):
-                batch = STAPLE_QUERIES[i : i + 4]
-                await asyncio.gather(
-                    *(
-                        sync_service.live_search_all(q, stores=active_stores, limit=40)
-                        for q in batch
-                    ),
-                    return_exceptions=True,
-                )
+        if include_staples:
+            print(f"Fetching regular + promo staples ({len(STAPLE_QUERIES)} queries)...")
+            active_stores = [s for s in ("silpo", "atb", "ekomarket") if s not in failed_stores]
+            if active_stores:
+                for i in range(0, len(STAPLE_QUERIES), 4):
+                    batch = STAPLE_QUERIES[i : i + 4]
+                    await asyncio.gather(
+                        *(
+                            sync_service.live_search_all(q, stores=active_stores, limit=40)
+                            for q in batch
+                        ),
+                        return_exceptions=True,
+                    )
 
-    # Preserve previous store items if a store was blocked (e.g. Cloudflare on cloud IP)
-    for store_id in failed_stores:
-        prev_items = prev_by_store.get(store_id) or []
-        if prev_items:
-            print(f"  Preserving {len(prev_items)} cached items for {STORE_LABELS[store_id]} from previous snapshot.")
-            db.upsert_products(prev_items)
+        # Preserve previous store items if a store was blocked (e.g. Cloudflare on cloud IP)
+        for store_id in failed_stores:
+            prev_items = prev_by_store.get(store_id) or []
+            if prev_items:
+                print(f"  Preserving {len(prev_items)} cached items for {STORE_LABELS[store_id]} from previous snapshot.")
+                db.upsert_products(prev_items)
 
     stores_stats, categories, total_items, total_promos = db.get_stats()
 
@@ -133,6 +159,7 @@ async def build_snapshot(pages: int, include_staples: bool) -> None:
         "synonyms": {k: [v[0], v[1]] for k, v in _SYNONYMS.items()},
         "brands_map": {k: [v[0], v[1]] for k, v in BRAND_ALIAS_LOOKUP.items()},
         "private_labels": list(PRIVATE_LABEL_STORES.keys()),
+        "non_food_categories": sorted(NON_FOOD_CATEGORIES),
         "items": compact_items,
     }
 
@@ -169,8 +196,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Export static snapshot for GitHub Pages")
     parser.add_argument("--pages", type=int, default=30, help="Max promo pages per store/section")
     parser.add_argument("--staples", action="store_true", help="Also fetch regular-price staples")
+    parser.add_argument("--reclassify-only", action="store_true", help="Reclassify existing snapshot items without network scraping")
     args = parser.parse_args()
-    asyncio.run(build_snapshot(pages=args.pages, include_staples=args.staples))
+    asyncio.run(
+        build_snapshot(
+            pages=args.pages,
+            include_staples=args.staples,
+            reclassify_only=args.reclassify_only,
+        )
+    )
 
 
 if __name__ == "__main__":

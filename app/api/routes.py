@@ -33,6 +33,9 @@ def get_discounts(
     request: Request,
     stores: Optional[str] = Query(default=None, description="Comma-separated store ids"),
     category: Optional[str] = Query(default=None),
+    subcategory: Optional[str] = Query(default=None),
+    brand: Optional[str] = Query(default=None),
+    food_only: bool = Query(default=False),
     base_unit: Optional[str] = Query(default=None),
     min_discount: int = Query(default=0, ge=0, le=99),
     max_price: Optional[float] = Query(default=None, gt=0),
@@ -52,6 +55,9 @@ def get_discounts(
     items, total = db.query_discounts(
         stores=store_list,
         category=category or None,
+        subcategory=subcategory or None,
+        brand=brand or None,
+        food_only=food_only,
         base_unit=base_unit or None,
         min_discount=min_discount,
         max_price=max_price,
@@ -62,7 +68,22 @@ def get_discounts(
         limit=limit,
         offset=offset,
     )
-    return DiscountsResponse(total=total, limit=limit, offset=offset, items=items)
+    top_brands = db.query_top_brands(
+        stores=store_list,
+        category=category or None,
+        subcategory=subcategory or None,
+        food_only=food_only,
+        base_unit=base_unit or None,
+        min_discount=min_discount,
+        max_price=max_price,
+        term_groups=term_groups,
+        exclude_terms=exclude_terms,
+        promo_only=promo_only,
+        limit=18,
+    )
+    return DiscountsResponse(
+        total=total, limit=limit, offset=offset, items=items, top_brands=top_brands
+    )
 
 
 @router.get("/compare", response_model=CompareResponse)
