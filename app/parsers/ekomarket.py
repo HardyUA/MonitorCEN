@@ -138,7 +138,7 @@ class EkoMarketParser(BaseStoreParser):
             for page in range(1, pages + 1):
                 resp = await client.get(
                     f"{ZAKAZ_API_BASE}/stores/{store_id}/products/promotion/",
-                    params={"page": page},
+                    params={"page": page, "per_page": 100},
                 )
                 self.check_antibot(resp, "ЕКО-маркет")
                 if resp.status_code == 404:
@@ -172,7 +172,7 @@ class EkoMarketParser(BaseStoreParser):
             for page in range(1, max_pages + 1):
                 resp = await client.get(
                     f"{ZAKAZ_API_BASE}/stores/{store_id}/products/search/",
-                    params={"q": query.strip(), "page": page},
+                    params={"q": query.strip(), "page": page, "per_page": min(limit, 100)},
                 )
                 self.check_antibot(resp, "ЕКО-маркет")
                 if resp.status_code == 404:

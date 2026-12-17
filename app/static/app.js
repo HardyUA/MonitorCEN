@@ -162,21 +162,25 @@ function staticQueryDiscounts(opts) {
 
   const s = opts.sort || "discount_desc";
   filtered.sort((a, b) => {
-    if (s === "discount_asc") return (a.discount_pct - b.discount_pct) || (a.unit_price - b.unit_price);
-    if (s === "unit_price_asc") return (a.unit_price - b.unit_price) || (b.discount_pct - a.discount_pct);
-    if (s === "unit_price_desc") return (b.unit_price - a.unit_price) || (b.discount_pct - a.discount_pct);
+    const da = a.discount_pct || 0;
+    const db = b.discount_pct || 0;
+    const sva = a.savings_uah || 0;
+    const svb = b.savings_uah || 0;
+    if (s === "discount_asc") return (da - db) || (a.unit_price - b.unit_price);
+    if (s === "unit_price_asc") return (a.unit_price - b.unit_price) || (db - da);
+    if (s === "unit_price_desc") return (b.unit_price - a.unit_price) || (db - da);
     if (s === "price_asc") return (a.price - b.price) || (a.unit_price - b.unit_price);
-    if (s === "price_desc") return (b.price - a.price) || (b.discount_pct - a.discount_pct);
-    if (s === "savings_desc") return (b.savings_uah - a.savings_uah) || (b.discount_pct - a.discount_pct);
+    if (s === "price_desc") return (b.price - a.price) || (db - da);
+    if (s === "savings_desc") return (svb - sva) || (db - da);
     if (s === "savings_unit_desc") {
       const sa = a.old_unit_price ? a.old_unit_price - a.unit_price : 0;
       const sb = b.old_unit_price ? b.old_unit_price - b.unit_price : 0;
-      return (sb - sa) || (b.discount_pct - a.discount_pct);
+      return (sb - sa) || (db - da);
     }
     if (s === "title_asc") return a.title.localeCompare(b.title, "uk");
     if (s === "brand_asc") return (a.brand || "яяя").localeCompare(b.brand || "яяя", "uk");
     if (s === "updated_desc") return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
-    return (b.discount_pct - a.discount_pct) || (b.savings_uah - a.savings_uah) || (a.unit_price - b.unit_price);
+    return (db - da) || (svb - sva) || (a.unit_price - b.unit_price);
   });
 
   return {

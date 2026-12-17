@@ -13,6 +13,7 @@ ATB_BASE = "https://www.atbmarket.com"
 _PRICE_NUM_RE = re.compile(r"(\d+(?:[.,]\d+)?)")
 _DISCOUNT_PCT_RE = re.compile(r"-?\s*(\d{1,2})\s*%")
 _PROMO_UNTIL_RE = re.compile(r"до\s*(\d{1,2}\.\d{1,2}(?:\.\d{2,4})?)", re.IGNORECASE)
+_PAGE_NUM_RE = re.compile(r"[?&]page=(\d+)")
 
 
 def _extract_price(el) -> Optional[float]:
@@ -140,11 +141,24 @@ class ATBParser(BaseStoreParser):
             )
         return results
 
+    @staticmethod
+    def _extract_max_page(html: str) -> int:
+        soup = BeautifulSoup(html, "html.parser")
+        max_p = 1
+        for a in soup.select(".product-pagination__link"):
+            href = a.get("href") or ""
+            m = _PAGE_NUM_RE.search(href)
+            if m:
+                max_p = max(max_p, int(m.group(1)))
+        return max_p
+
     async def fetch_discounts(self, max_pages: Optional[int] = None) -> list[RawProduct]:
-        pages = max_pages if max_pages is not None else self.cfg.max_pages_per_store
+        per_section_cap = max_pages if max_pages is not None else self.cfg.max_pages_per_store
         sections = [
             ("/catalog/economy", "economy"),
-            ("/catalog/7days", "7days"),
+            ("/catalog/388-aktsiya-7-dniv", "7days"),
+            ("/promo/znyzhky", "znyzhky"),
+            ("/promo/sale_tovari", "sale"),
         ]
         results: list[RawProduct] = []
         seen_ids: set[str] = set()
@@ -153,8 +167,9 @@ class ATBParser(BaseStoreParser):
             {"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
         ) as client:
             for path, section_name in sections:
-                per_section_pages = max(1, pages // len(sections) + (1 if section_name == "economy" else 0))
-                for page in range(1, per_section_pages + 1):
+                section_seen: set[str] = set()
+                known_last_page = 1
+                for page in range(1, per_section_cap + 1):
                     url = f"{ATB_BASE}{path}" if page == 1 else f"{ATB_BASE}{path}?page={page}"
                     resp = await client.get(url)
                     self.check_antibot(resp, "АТБ")
@@ -162,20 +177,23 @@ class ATBParser(BaseStoreParser):
                         break
                     resp.raise_for_status()
 
+                    known_last_page = max(known_last_page, self._extract_max_page(resp.text))
                     parsed_page = self.parse_html_snapshot(
-                        resp.text, default_category=section_name, force_promo=True
+                        resp.text, default_category=section_name, force_promo=False
                     )
                     if not parsed_page:
                         break
 
-                    new_count = 0
+                    page_new_in_section = 0
                     for item in parsed_page:
+                        if item.external_id not in section_seen:
+                            section_seen.add(item.external_id)
+                            page_new_in_section += 1
                         if item.external_id not in seen_ids:
                             seen_ids.add(item.external_id)
                             results.append(item)
-                            new_count += 1
 
-                    if new_count == 0 or f"?page={page + 1}" not in resp.text:
+                    if page_new_in_section == 0 or page >= known_last_page:
                         break
                     await self._polite_delay()
 

@@ -111,13 +111,13 @@ async def build_snapshot(pages: int, include_staples: bool) -> None:
 
     # Read all items from DB
     all_items, _ = db.query_discounts(
-        promo_only=False, sort="discount_desc", limit=6000, offset=0
+        promo_only=False, sort="discount_desc", limit=15000, offset=0
     )
 
     compact_items = [
         it.model_dump(
             exclude={"category_raw", "ratio_hint", "in_stock"},
-            exclude_none=False,
+            exclude_none=True,
         )
         for it in all_items
     ]
@@ -167,7 +167,7 @@ async def build_snapshot(pages: int, include_staples: bool) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Export static snapshot for GitHub Pages")
-    parser.add_argument("--pages", type=int, default=5, help="Promo pages per store")
+    parser.add_argument("--pages", type=int, default=30, help="Max promo pages per store/section")
     parser.add_argument("--staples", action="store_true", help="Also fetch regular-price staples")
     args = parser.parse_args()
     asyncio.run(build_snapshot(pages=args.pages, include_staples=args.staples))

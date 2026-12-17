@@ -7,14 +7,45 @@ from app.parsers.base import BaseStoreParser
 
 SILPO_API_BASE = "https://sf-ecom-api.silpo.ua/v1/uk/branches"
 SILPO_IMG_PREFIX = "https://images.silpo.ua/products/300x300/webp/"
+DEFAULT_KYIV_BRANCH_ID = "1ed43e73-051b-6842-a111-a5ad042eb496"
+DARKSTORE_BRANCH_ID = "00000000-0000-0000-0000-000000000000"
 
 
 class SilpoParser(BaseStoreParser):
     store_id: StoreId = "silpo"
 
-    @property
-    def branch_id(self) -> str:
-        return self.cfg.silpo_branch_id or "00000000-0000-0000-0000-000000000000"
+    def __init__(self, cfg=None) -> None:
+        super().__init__(cfg)
+        self._resolved_branch_id: Optional[str] = self.cfg.silpo_branch_id or None
+
+    async def _get_branch_id(self, client) -> tuple[str, str]:
+        if self._resolved_branch_id:
+            dtype = (
+                "DeliveryHome"
+                if self._resolved_branch_id == DARKSTORE_BRANCH_ID
+                else "SelfPickup"
+            )
+            return self._resolved_branch_id, dtype
+
+        try:
+            resp = await client.get(
+                SILPO_API_BASE,
+                params={"limit": 15, "city": self.cfg.city or "Київ"},
+            )
+            if resp.status_code == 200:
+                branches = resp.json().get("items") or []
+                for b in branches:
+                    if b.get("open") and b.get("hasPickup") and b.get("branchId"):
+                        self._resolved_branch_id = str(b["branchId"])
+                        return self._resolved_branch_id, "SelfPickup"
+                if branches and branches[0].get("branchId"):
+                    self._resolved_branch_id = str(branches[0]["branchId"])
+                    return self._resolved_branch_id, "SelfPickup"
+        except Exception:
+            pass
+
+        self._resolved_branch_id = DEFAULT_KYIV_BRANCH_ID
+        return self._resolved_branch_id, "SelfPickup"
 
     @staticmethod
     def parse_item(item: dict[str, Any], force_promo: bool = False) -> Optional[RawProduct]:
@@ -61,7 +92,10 @@ class SilpoParser(BaseStoreParser):
         stock_val = item.get("stock")
         in_stock = True if stock_val is None else float(stock_val) > 0
 
-        is_promo = bool(force_promo or (old_price is not None and old_price > price) or item.get("promotions"))
+        # Only treat as promotional when there is an actual price reduction (old_price > price),
+        # avoiding non-discounted "only_online" / "melkoopt" badge items with 0% discount.
+        has_real_discount = old_price is not None and old_price > price
+        is_promo = bool(has_real_discount)
 
         return RawProduct(
             store="silpo",
@@ -78,22 +112,6 @@ class SilpoParser(BaseStoreParser):
             is_promo=is_promo,
         )
 
-    async def _discover_promo_set(self, client) -> str:
-        try:
-            resp = await client.get(f"{SILPO_API_BASE}/{self.branch_id}/sets")
-            if resp.status_code == 200:
-                items = resp.json().get("items") or []
-                for s in items:
-                    slug = str(s.get("slug") or "").strip("/")
-                    slug_name = slug.split("/")[-1]
-                    if "znyzhk" in slug_name or "aktsi" in slug_name or "tsina" in slug_name:
-                        return slug_name
-                if items:
-                    return str(items[0].get("slug", "")).strip("/").split("/")[-1]
-        except Exception:
-            pass
-        return "klatsniznyzhky"
-
     async def fetch_discounts(self, max_pages: Optional[int] = None) -> list[RawProduct]:
         pages = max_pages if max_pages is not None else self.cfg.max_pages_per_store
         page_size = 100
@@ -101,18 +119,18 @@ class SilpoParser(BaseStoreParser):
         seen_ids: set[str] = set()
 
         async with self._make_client() as client:
-            promo_set = await self._discover_promo_set(client)
+            branch_id, delivery_type = await self._get_branch_id(client)
             for page in range(pages):
                 params = {
                     "limit": page_size,
                     "offset": page * page_size,
-                    "deliveryType": "DeliveryHome",
-                    "set": promo_set,
+                    "deliveryType": delivery_type,
+                    "mustHavePromotion": "true",
                     "sortBy": "popularity",
                     "sortDirection": "desc",
                 }
                 resp = await client.get(
-                    f"{SILPO_API_BASE}/{self.branch_id}/products", params=params
+                    f"{SILPO_API_BASE}/{branch_id}/products", params=params
                 )
                 self.check_antibot(resp, "Сільпо")
                 resp.raise_for_status()
@@ -122,8 +140,12 @@ class SilpoParser(BaseStoreParser):
                     break
 
                 for raw in raw_items:
-                    parsed = self.parse_item(raw, force_promo=True)
-                    if parsed and parsed.external_id not in seen_ids:
+                    parsed = self.parse_item(raw, force_promo=False)
+                    if (
+                        parsed
+                        and parsed.is_promo
+                        and parsed.external_id not in seen_ids
+                    ):
                         seen_ids.add(parsed.external_id)
                         results.append(parsed)
 
@@ -139,14 +161,15 @@ class SilpoParser(BaseStoreParser):
             return []
         results: list[RawProduct] = []
         async with self._make_client() as client:
+            branch_id, delivery_type = await self._get_branch_id(client)
             params = {
                 "limit": min(limit, 100),
                 "offset": 0,
-                "deliveryType": "DeliveryHome",
+                "deliveryType": delivery_type,
                 "search": query.strip(),
             }
             resp = await client.get(
-                f"{SILPO_API_BASE}/{self.branch_id}/products", params=params
+                f"{SILPO_API_BASE}/{branch_id}/products", params=params
             )
             self.check_antibot(resp, "Сільпо")
             resp.raise_for_status()

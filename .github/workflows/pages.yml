@@ -34,7 +34,7 @@ jobs:
       - name: Install dependencies & export snapshot
         run: |
           pip install --quiet -r requirements.txt
-          python scripts/export_snapshot.py --pages 6 --staples
+          python scripts/export_snapshot.py --pages 30 --staples
 
       - name: Commit updated snapshot back to main
         run: |

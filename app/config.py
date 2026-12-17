@@ -29,12 +29,10 @@ class Settings:
     port: int = int(os.getenv("PORT", "8000"))
     db_path: Path = BASE_DIR / os.getenv("DB_PATH", "data/supermarket.db")
     city: str = os.getenv("CITY", "Київ")
-    silpo_branch_id: str = os.getenv(
-        "SILPO_BRANCH_ID", "00000000-0000-0000-0000-000000000000"
-    )
+    silpo_branch_id: str = os.getenv("SILPO_BRANCH_ID", "")
     eko_store_id: str = os.getenv("EKO_STORE_ID", "")
-    request_delay_sec: float = float(os.getenv("REQUEST_DELAY_SEC", "0.4"))
-    max_pages_per_store: int = int(os.getenv("MAX_PAGES_PER_STORE", "8"))
+    request_delay_sec: float = float(os.getenv("REQUEST_DELAY_SEC", "0.25"))
+    max_pages_per_store: int = int(os.getenv("MAX_PAGES_PER_STORE", "25"))
 
 
 settings = Settings()
