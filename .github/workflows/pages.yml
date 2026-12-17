@@ -43,10 +43,17 @@ jobs:
       - name: Commit updated snapshot back to main
         if: github.event_name != 'push'
         run: |
+          cp docs/data/snapshot.json /tmp/snapshot.json
+          git fetch origin main
+          git checkout -B main origin/main
+          cp /tmp/snapshot.json docs/data/snapshot.json
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/
-          git diff --staged --quiet || (git commit -m "chore: auto-update supermarket prices" && git push)
+          git add docs/data/snapshot.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: auto-update supermarket prices"
+            git push origin HEAD:main || echo "Push skipped (concurrent update), continuing to Pages deploy"
+          fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
