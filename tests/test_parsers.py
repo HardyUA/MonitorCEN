@@ -194,3 +194,29 @@ def test_subcategory_brand_and_food_only_filters(tmp_path):
     # Subcategory + brand filtering
     r_sub = client.get("/api/discounts", params={"category": "Молочні продукти та яйця", "subcategory": "Молоко", "brand": "Яготинське"}).json()
     assert r_sub["total"] == 1
+
+
+def test_exclude_categories_pipe_filter(tmp_path):
+    app = create_app(db_path=tmp_path / "exclude_test.db")
+    p_milk = normalize_product(
+        SilpoParser.parse_item(
+            {"externalProductId": 20, "title": "Молоко Яготинське 2,5%", "price": 45.0, "oldPrice": 60.0, "displayRatio": "900 мл"},
+            force_promo=True,
+        )
+    )
+    p_ring = normalize_product(
+        SilpoParser.parse_item(
+            {"externalProductId": 21, "title": "Коло надувне Зед Фрукти 70см", "price": 59.0, "oldPrice": 199.0, "displayRatio": "1 шт"},
+            force_promo=True,
+        )
+    )
+    app.state.db.upsert_products([p_milk, p_ring])
+    client = TestClient(app)
+
+    r = client.get(
+        "/api/discounts",
+        params={"exclude_categories": "Дім, іграшки та інше|Побутова хімія та гігієна"},
+    ).json()
+    assert r["total"] == 1
+    assert r["items"][0]["external_id"] == "20"
+    assert all(b["name"] != "Зед" for b in r["top_brands"])

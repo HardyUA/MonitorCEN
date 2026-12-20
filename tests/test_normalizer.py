@@ -86,3 +86,27 @@ def test_subcategory_classification():
     assert classify_category(None, "Масло вершкове Ферма Екстра 82% 180 г") == ("Молочні продукти та яйця", "Масло та маргарин")
     assert classify_category(None, "Капсули для посудомийних машин Finish Ultimate Plus") == ("Побутова хімія та гігієна", "Для посуду та прибирання")
     assert classify_category(None, "Корм для котів Whiskas з куркою 85 г") == ("Товари для тварин", "Для котів")
+
+
+def test_non_food_items_never_leak_into_food_categories():
+    from app.services.normalizer import classify_category
+
+    non_food_samples = [
+        "Коло надувне Зед Фрукти 70см в асортименті",
+        "Блокнот Зед Морозиво 15х21см",
+        "Іграшка Зед Машинка інерційна",
+        "Шкарпетки чоловічі з середнім пагомілком махровий слід",
+        "Насадка до швабри ЗЕД мікрофібра 43х14см",
+        "Сковорода алюмінієва для млинців 22 см",
+        "Органайзер для яєць Зед з кришкою",
+        "Декорація Зед Пасхальні яйця 6шт",
+        "Шпажки для шашлика Зед бамбукові",
+        "Чинка Kum 100-KS пластикова клиноподібна",
+        "Нарукавники Зед для плавання 16х18см",
+    ]
+    for title in non_food_samples:
+        cat, _ = classify_category(None, title)
+        assert cat == "Дім, іграшки та інше", f"Leaked into {cat}: {title}"
+
+    assert classify_category(None, "Борщ Ніжин По-українськи")[0] == "Бакалія"
+    assert classify_category(None, "Набір цукерок Новорічний Roshen")[0] == "Солодощі та снеки"

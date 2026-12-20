@@ -14,19 +14,70 @@ const state = {
   selectedCategory: "",
   selectedSubcategory: "",
   selectedDiscountBrand: "",
-  foodOnly: false,
+  hideNonFoodEnabled: true,
+  excludedCategories: [
+    "Дім, іграшки та інше",
+    "Побутова хімія та гігієна",
+    "Товари для тварин",
+  ],
   expandedCats: new Set(),
   cart: [],
   itemLookup: new Map(),
 };
 
 const CART_STORAGE_KEY = "monitorcen_cart_v1";
-const DEFAULT_NON_FOOD = new Set([
-  "Алкоголь",
+const NONFOOD_STORAGE_KEY = "monitorcen_nonfood_v1";
+const DEFAULT_EXCLUDED_NONFOOD = [
+  "Дім, іграшки та інше",
   "Побутова хімія та гігієна",
   "Товари для тварин",
-  "Дім, іграшки та інше",
-]);
+];
+
+function loadNonFoodPrefs() {
+  try {
+    const raw = localStorage.getItem(NONFOOD_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed.enabled === "boolean") state.hideNonFoodEnabled = parsed.enabled;
+      if (Array.isArray(parsed.categories)) state.excludedCategories = parsed.categories;
+    }
+  } catch (_) {}
+  syncNonFoodUI();
+}
+
+function saveNonFoodPrefs() {
+  try {
+    localStorage.setItem(
+      NONFOOD_STORAGE_KEY,
+      JSON.stringify({
+        enabled: state.hideNonFoodEnabled,
+        categories: state.excludedCategories,
+      })
+    );
+  } catch (_) {}
+  syncNonFoodUI();
+}
+
+function getActiveExcludedCategories() {
+  return state.hideNonFoodEnabled ? state.excludedCategories : [];
+}
+
+function syncNonFoodUI() {
+  const mainBtn = $("#foodOnlyChip");
+  const gearBtn = $("#nonFoodSettingsBtn");
+  const activeCount = state.excludedCategories.length;
+  const isOn = state.hideNonFoodEnabled && activeCount > 0;
+  if (mainBtn) {
+    mainBtn.classList.toggle("active", isOn);
+    mainBtn.textContent = isOn ? "🚫 Скрыть не-продукты: ВКЛ" : "🚫 Скрыть не-продукты: ВЫКЛ";
+  }
+  if (gearBtn) {
+    gearBtn.textContent = `⚙️ Настроить (${activeCount}) ▾`;
+  }
+  $$(".nonfood-cat-chk").forEach((chk) => {
+    chk.checked = state.excludedCategories.includes(chk.value);
+  });
+}
 
 function loadCart() {
   try {
@@ -328,12 +379,12 @@ function staticQueryDiscounts(opts) {
   const all = (state.snapshot && state.snapshot.items) || [];
   const plan = opts.q ? staticBuildQueryPlan(opts.q) : { termGroups: [], excludeTerms: [] };
   const storeSet = opts.stores && opts.stores.length ? new Set(opts.stores) : null;
-  const nonFood = new Set((state.snapshot && state.snapshot.non_food_categories) || [...DEFAULT_NON_FOOD]);
+  const excludedSet = new Set(opts.excludeCategories || []);
 
   const baseFiltered = all.filter((it) => {
     if (opts.promoOnly && !(it.is_promo || it.discount_pct > 0)) return false;
     if (storeSet && !storeSet.has(it.store)) return false;
-    if (opts.foodOnly && nonFood.has(it.category_unified)) return false;
+    if (excludedSet.size > 0 && excludedSet.has(it.category_unified)) return false;
     if (opts.category && it.category_unified !== opts.category) return false;
     if (opts.subcategory && (it.subcategory || "Інше") !== opts.subcategory) return false;
     if (opts.baseUnit && it.base_unit !== opts.baseUnit) return false;
@@ -692,16 +743,25 @@ async function fetchStats() {
 
   // Populate category select preserving selection
   state.statsData = data;
-  const catSelect = $("#categorySelect");
-  const prevCat = state.selectedCategory || catSelect.value;
-  catSelect.innerHTML =
-    `<option value="">Все категории (${data.total_promos})</option>` +
-    data.categories
-      .map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${c.count})</option>`)
-      .join("");
-  catSelect.value = prevCat;
+  renderCategorySelect();
   renderCatalogTree();
   renderSubcatBar();
+}
+
+function renderCategorySelect() {
+  const data = state.statsData;
+  const catSelect = $("#categorySelect");
+  if (!data || !catSelect) return;
+  const excludedSet = new Set(getActiveExcludedCategories());
+  const visibleCats = data.categories.filter((c) => !excludedSet.has(c.name));
+  const visibleTotal = visibleCats.reduce((acc, c) => acc + c.count, 0);
+  const prevCat = state.selectedCategory || catSelect.value;
+  catSelect.innerHTML =
+    `<option value="">Все категории (${visibleTotal})</option>` +
+    visibleCats
+      .map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${c.count})</option>`)
+      .join("");
+  catSelect.value = excludedSet.has(prevCat) ? "" : prevCat;
 }
 
 function closeMobileCatalog() {
@@ -728,14 +788,13 @@ function renderCatalogTree() {
   const data = state.statsData;
   if (!treeEl || !data) return;
 
-  const nonFood = new Set((state.snapshot && state.snapshot.non_food_categories) || [...DEFAULT_NON_FOOD]);
-  const cats = state.foodOnly
-    ? data.categories.filter((c) => !nonFood.has(c.name))
-    : data.categories;
+  const excludedSet = new Set(getActiveExcludedCategories());
+  const cats = data.categories.filter((c) => !excludedSet.has(c.name));
+  const visibleTotal = cats.reduce((acc, c) => acc + c.count, 0);
 
   const allActive = !state.selectedCategory ? "active" : "";
   const nodes = [
-    `<button type="button" class="cat-btn ${allActive}" data-cat=""><span>Все категории</span><span class="cat-count">${data.total_promos}</span></button>`,
+    `<button type="button" class="cat-btn ${allActive}" data-cat=""><span>Все категории</span><span class="cat-count">${visibleTotal}</span></button>`,
     ...cats.map((c) => {
       const isCatAct = state.selectedCategory === c.name && !state.selectedSubcategory;
       const isExpanded = state.expandedCats.has(c.name) || state.selectedCategory === c.name;
@@ -840,9 +899,6 @@ function renderActiveFilters() {
   const bar = $("#activeFiltersBar");
   if (!bar) return;
   const chips = [];
-  if (state.foodOnly) {
-    chips.push(`<button type="button" class="active-chip" data-clear="food">🍎 Только продукты ✕</button>`);
-  }
   if (state.selectedCategory) {
     const label = state.selectedSubcategory
       ? `${state.selectedCategory} › ${state.selectedSubcategory}`
@@ -861,16 +917,12 @@ function renderActiveFilters() {
     bar.innerHTML = "";
     return;
   }
-  chips.push(`<button type="button" class="active-chip reset" data-clear="all">Сбросить всё</button>`);
+  chips.push(`<button type="button" class="active-chip reset" data-clear="all">Сбросить фильтры</button>`);
   bar.classList.remove("hidden");
   bar.innerHTML = chips.join("");
   $$("#activeFiltersBar .active-chip").forEach((btn) => {
     btn.addEventListener("click", () => {
       const k = btn.dataset.clear;
-      if (k === "food" || k === "all") {
-        state.foodOnly = false;
-        $("#foodOnlyChip")?.classList.remove("active");
-      }
       if (k === "cat" || k === "all") {
         state.selectedCategory = "";
         state.selectedSubcategory = "";
@@ -887,6 +939,7 @@ function renderActiveFilters() {
         $("#baseUnitSelect").value = "";
         $("#maxPriceInput").value = "";
       }
+      renderCategorySelect();
       renderCatalogTree();
       renderSubcatBar();
       renderActiveFilters();
@@ -965,18 +1018,20 @@ async function loadDiscounts(append = false) {
   const maxPrice = $("#maxPriceInput").value.trim();
   const q = $("#discountSearch").value.trim();
 
+  const excludedCats = getActiveExcludedCategories();
+
   const params = new URLSearchParams({
     limit: String(state.limit),
     offset: String(state.offset),
     min_discount: $("#minDiscountRange").value,
     sort: $("#sortSelect").value,
     promo_only: "true",
-    food_only: String(state.foodOnly),
   });
   if (stores.length > 0) params.set("stores", stores.join(","));
   if (cat) params.set("category", cat);
   if (subcat) params.set("subcategory", subcat);
   if (brand) params.set("brand", brand);
+  if (excludedCats.length > 0) params.set("exclude_categories", excludedCats.join("|"));
   if (unit) params.set("base_unit", unit);
   if (maxPrice && Number(maxPrice) > 0) params.set("max_price", maxPrice);
   if (q) params.set("q", q);
@@ -988,7 +1043,7 @@ async function loadDiscounts(append = false) {
       category: cat,
       subcategory: subcat,
       brand,
-      foodOnly: state.foodOnly,
+      excludeCategories: excludedCats,
       baseUnit: unit,
       minDiscount: Number($("#minDiscountRange").value || 0),
       maxPrice: maxPrice ? Number(maxPrice) : 0,
@@ -1372,19 +1427,40 @@ function bindEvents() {
     el.addEventListener("change", () => loadDiscounts(false))
   );
   $("#categorySelect").addEventListener("change", (e) => selectCategory(e.target.value, ""));
-  $("#foodOnlyChip").addEventListener("click", () => {
-    state.foodOnly = !state.foodOnly;
-    $("#foodOnlyChip").classList.toggle("active", state.foodOnly);
-    const nonFood = new Set((state.snapshot && state.snapshot.non_food_categories) || [...DEFAULT_NON_FOOD]);
-    if (state.foodOnly && nonFood.has(state.selectedCategory)) {
+  const applyNonFoodChange = () => {
+    const exSet = new Set(getActiveExcludedCategories());
+    if (exSet.has(state.selectedCategory)) {
       state.selectedCategory = "";
       state.selectedSubcategory = "";
+      state.selectedDiscountBrand = "";
       $("#categorySelect").value = "";
     }
+    saveNonFoodPrefs();
+    renderCategorySelect();
     renderCatalogTree();
     renderSubcatBar();
     renderActiveFilters();
     loadDiscounts(false);
+  };
+
+  $("#foodOnlyChip").addEventListener("click", () => {
+    if (!state.hideNonFoodEnabled && state.excludedCategories.length === 0) {
+      state.excludedCategories = [...DEFAULT_EXCLUDED_NONFOOD];
+    }
+    state.hideNonFoodEnabled = !state.hideNonFoodEnabled;
+    applyNonFoodChange();
+  });
+
+  $("#nonFoodSettingsBtn").addEventListener("click", () => {
+    $("#nonFoodPanel")?.classList.toggle("hidden");
+  });
+
+  $$(".nonfood-cat-chk").forEach((chk) => {
+    chk.addEventListener("change", () => {
+      state.excludedCategories = $$(".nonfood-cat-chk:checked").map((el) => el.value);
+      state.hideNonFoodEnabled = state.excludedCategories.length > 0;
+      applyNonFoodChange();
+    });
   });
   $("#hotDealsChip").addEventListener("click", () => {
     const active = $("#hotDealsChip").classList.toggle("active");
@@ -1549,6 +1625,7 @@ async function detectMode() {
 
 (async function init() {
   loadCart();
+  loadNonFoodPrefs();
   bindEvents();
   await detectMode();
   await fetchStats();

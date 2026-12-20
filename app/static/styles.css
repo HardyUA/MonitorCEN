@@ -1336,3 +1336,37 @@ h1 {
     grid-template-columns: auto 1fr auto;
   }
 }
+
+
+/* Dedicated Non-Food Filter Control */
+.nonfood-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.nonfood-gear-btn {
+  font-size: 12px;
+  padding: 6px 11px;
+  color: var(--muted);
+}
+
+.nonfood-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.nonfood-panel-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #34d399;
+  margin-right: 4px;
+}

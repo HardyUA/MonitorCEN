@@ -36,6 +36,7 @@ def get_discounts(
     subcategory: Optional[str] = Query(default=None),
     brand: Optional[str] = Query(default=None),
     food_only: bool = Query(default=False),
+    exclude_categories: Optional[str] = Query(default=None, description="Pipe-separated excluded categories"),
     base_unit: Optional[str] = Query(default=None),
     min_discount: int = Query(default=0, ge=0, le=99),
     max_price: Optional[float] = Query(default=None, gt=0),
@@ -47,6 +48,11 @@ def get_discounts(
 ) -> DiscountsResponse:
     db = request.app.state.db
     store_list = [s.strip() for s in stores.split(",") if s.strip()] if stores else None
+    excluded_list = (
+        [c.strip() for c in exclude_categories.split("|") if c.strip()]
+        if exclude_categories
+        else None
+    )
     term_groups: list[list[str]] = []
     exclude_terms: list[str] = []
     if q and q.strip():
@@ -58,6 +64,7 @@ def get_discounts(
         subcategory=subcategory or None,
         brand=brand or None,
         food_only=food_only,
+        exclude_categories=excluded_list,
         base_unit=base_unit or None,
         min_discount=min_discount,
         max_price=max_price,
@@ -73,6 +80,7 @@ def get_discounts(
         category=category or None,
         subcategory=subcategory or None,
         food_only=food_only,
+        exclude_categories=excluded_list,
         base_unit=base_unit or None,
         min_discount=min_discount,
         max_price=max_price,

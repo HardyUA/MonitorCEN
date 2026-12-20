@@ -45,8 +45,19 @@
     <section id="tab-discounts" class="tab-panel active">
       <div class="quick-nav-bar">
         <button type="button" id="toggleCatalogBtn" class="btn btn-secondary mobile-only">📂 Каталог и подсписки</button>
-        <button type="button" id="foodOnlyChip" class="quick-filter-chip" title="Скрыть бытовую химию, игрушки, декор, товары для животных и алкоголь">🍎 Только продукты</button>
+        <div class="nonfood-control" id="nonFoodControl">
+          <button type="button" id="foodOnlyChip" class="quick-filter-chip active" title="Скрывает непродовольственные товары (надувные круги, игрушки, посуду, канцтовары и т.д.)">🚫 Скрыть не-продукты: ВКЛ</button>
+          <button type="button" id="nonFoodSettingsBtn" class="quick-filter-chip nonfood-gear-btn" title="Настроить, какие непродовольственные категории скрывать">⚙️ Настроить (3) ▾</button>
+        </div>
         <button type="button" id="hotDealsChip" class="quick-filter-chip">🔥 Скидки 40%+</button>
+      </div>
+
+      <div id="nonFoodPanel" class="nonfood-panel hidden">
+        <span class="nonfood-panel-title">Скрывать категории:</span>
+        <label class="chip-check"><input type="checkbox" class="nonfood-cat-chk" value="Дім, іграшки та інше" checked /> Дом, игрушки, посуда, канцтовары, одежда</label>
+        <label class="chip-check"><input type="checkbox" class="nonfood-cat-chk" value="Побутова хімія та гігієна" checked /> Бытовая химия и гигиена</label>
+        <label class="chip-check"><input type="checkbox" class="nonfood-cat-chk" value="Товари для тварин" checked /> Товары для животных</label>
+        <label class="chip-check"><input type="checkbox" class="nonfood-cat-chk" value="Алкоголь" /> Алкоголь</label>
       </div>
 
       <div class="filters-bar">

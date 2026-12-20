@@ -332,6 +332,7 @@ class Database:
         subcategory: Optional[str] = None,
         brand: Optional[str] = None,
         food_only: bool = False,
+        exclude_categories: Optional[list[str]] = None,
         base_unit: Optional[str] = None,
         min_discount: int = 0,
         max_price: Optional[float] = None,
@@ -353,10 +354,13 @@ class Database:
             placeholders = ",".join("?" for _ in stores)
             where.append(f"store IN ({placeholders})")
             params.extend(stores)
+        excluded_set = set(exclude_categories or [])
         if food_only:
-            nf_ph = ",".join("?" for _ in NON_FOOD_CATEGORIES)
+            excluded_set.update(NON_FOOD_CATEGORIES)
+        if excluded_set:
+            nf_ph = ",".join("?" for _ in excluded_set)
             where.append(f"category_unified NOT IN ({nf_ph})")
-            params.extend(sorted(NON_FOOD_CATEGORIES))
+            params.extend(sorted(excluded_set))
         if category:
             where.append("category_unified = ?")
             params.append(category)
@@ -423,6 +427,7 @@ class Database:
         category: Optional[str] = None,
         subcategory: Optional[str] = None,
         food_only: bool = False,
+        exclude_categories: Optional[list[str]] = None,
         base_unit: Optional[str] = None,
         min_discount: int = 0,
         max_price: Optional[float] = None,
@@ -441,10 +446,13 @@ class Database:
             placeholders = ",".join("?" for _ in stores)
             where.append(f"store IN ({placeholders})")
             params.extend(stores)
+        excluded_set = set(exclude_categories or [])
         if food_only:
-            nf_ph = ",".join("?" for _ in NON_FOOD_CATEGORIES)
+            excluded_set.update(NON_FOOD_CATEGORIES)
+        if excluded_set:
+            nf_ph = ",".join("?" for _ in excluded_set)
             where.append(f"category_unified NOT IN ({nf_ph})")
-            params.extend(sorted(NON_FOOD_CATEGORIES))
+            params.extend(sorted(excluded_set))
         if category:
             where.append("category_unified = ?")
             params.append(category)
