@@ -1,0 +1,317 @@
+[
+  {
+    "id": "airfryer_chicken_buckwheat",
+    "name": "Аерогриль: Соковита курка + гречка та салат із капусти",
+    "appliance": "Аерогриль + Мультиварка",
+    "meals_format": "OMAD або 2 прийоми",
+    "cook_time_min": 25,
+    "description": "Базовий високобілковий раціон на день: запечена курка без зайвої олії, розсипчаста крупа, варені яйця, кефір та хрусткий салат.",
+    "steps": [
+      "Курку посоліть, додайте паприку/часник, збризніть половиною олії та запікайте в аерогрилі 18–22 хв при 190°C.",
+      "Крупу промийте та зваріть у мультиварці (режим «Крупа», вода 1:2, ~15 хв).",
+      "Яйця зваріть круто (8 хв), капусту заправте рештою олії. Яблуко та кефір — на перекус або десерт."
+    ],
+    "slots": [
+      {
+        "label": "Курка для аерогриля",
+        "staple_ids": ["chicken_fillet", "chicken_thigh_fillet", "chicken_thigh_bone"],
+        "net_grams": 380
+      },
+      {
+        "label": "Крупа на гарнір",
+        "staple_ids": ["buckwheat", "pearl_barley", "rice"],
+        "net_grams": 110
+      },
+      {
+        "label": "Яйця варені (~3 шт)",
+        "staple_ids": ["eggs_chicken"],
+        "net_grams": 160
+      },
+      {
+        "label": "Сир кисломолочний 0–5% або йогурт",
+        "staple_ids": ["cottage_cheese_5", "greek_yogurt"],
+        "net_grams": 140
+      },
+      {
+        "label": "Салат із капусти",
+        "staple_ids": ["sauerkraut", "cabbage_white"],
+        "net_grams": 250
+      },
+      {
+        "label": "Олія для заправки",
+        "staple_ids": ["sunflower_oil"],
+        "net_grams": 10
+      },
+      {
+        "label": "Фрукт на десерт",
+        "staple_ids": ["apple"],
+        "net_grams": 150
+      }
+    ]
+  },
+  {
+    "id": "pressure_pilaf_cottage",
+    "name": "Скороварка: Бюджетний фітнес-плов із куркою + сирний перекус",
+    "appliance": "Мультиварка-скороварка",
+    "meals_format": "2 прийоми (обід + вечеря)",
+    "cook_time_min": 30,
+    "description": "Повна каструля ароматного плову під тиском за 15 хв без постійного стояння біля плити + білковий перекус із кисломолочного сиру.",
+    "steps": [
+      "У чаші скороварки на режимі «Смаження» 5 хв прогрійте олію з овочами та шматочками курки.",
+      "Всипте промитий рис або перловку, залийте водою 1:1.6, додайте сіль і спеції, готуйте під тиском 12 хв.",
+      "Яйця та кисломолочний сир — другим прийомом їжі."
+    ],
+    "slots": [
+      {
+        "label": "М'ясо для плову",
+        "staple_ids": ["chicken_fillet", "chicken_thigh_bone", "chicken_thigh_fillet", "chicken_hearts"],
+        "net_grams": 380
+      },
+      {
+        "label": "Крупа для плову",
+        "staple_ids": ["rice", "pearl_barley", "buckwheat"],
+        "net_grams": 130
+      },
+      {
+        "label": "Овочі до плову / салату",
+        "staple_ids": ["carrot", "onion", "cabbage_white", "sauerkraut"],
+        "net_grams": 250
+      },
+      {
+        "label": "Олія для обсмаження",
+        "staple_ids": ["sunflower_oil"],
+        "net_grams": 10
+      },
+      {
+        "label": "Сир кисломолочний 0–5%",
+        "staple_ids": ["cottage_cheese_5", "greek_yogurt"],
+        "net_grams": 220
+      },
+      {
+        "label": "Яйця курячі (~2 шт)",
+        "staple_ids": ["eggs_chicken"],
+        "net_grams": 110
+      }
+    ]
+  },
+  {
+    "id": "pressure_offal_stew",
+    "name": "Скороварка: Ніжна печінка або сердечка з крупою та сиром",
+    "appliance": "Мультиварка-скороварка",
+    "meals_format": "OMAD або 2 прийоми",
+    "cook_time_min": 25,
+    "description": "Максимально бюджетний білок із субпродуктів (або курки): тушкована печінка/сердечка під тиском стають дуже м'якими за 12 хвилин.",
+    "steps": [
+      "Субпродукти промийте, складіть у скороварку з олією, сіллю та 50 мл води; тушкуйте під тиском 12–15 хв.",
+      "Окремо або другим циклом зваріть гречку/перловку.",
+      "Подавайте з квашеною капустою; яйця та кисломолочний сир — на другий прийом."
+    ],
+    "slots": [
+      {
+        "label": "Печінка / сердечка (або курка)",
+        "staple_ids": ["chicken_liver", "chicken_hearts", "chicken_thigh_bone", "chicken_fillet"],
+        "net_grams": 380
+      },
+      {
+        "label": "Крупа на гарнір",
+        "staple_ids": ["buckwheat", "pearl_barley", "rice"],
+        "net_grams": 160
+      },
+      {
+        "label": "Сир кисломолочний 0–5%",
+        "staple_ids": ["cottage_cheese_5"],
+        "net_grams": 180
+      },
+      {
+        "label": "Яйця курячі (~2 шт)",
+        "staple_ids": ["eggs_chicken"],
+        "net_grams": 110
+      },
+      {
+        "label": "Квашена або свіжа капуста",
+        "staple_ids": ["sauerkraut", "cabbage_white"],
+        "net_grams": 250
+      },
+      {
+        "label": "Олія соняшникова",
+        "staple_ids": ["sunflower_oil"],
+        "net_grams": 12
+      }
+    ]
+  },
+  {
+    "id": "airfryer_potato_chicken",
+    "name": "Аерогриль: Картопля по-селянськи з куркою + сир із яблуком",
+    "appliance": "Аерогриль",
+    "meals_format": "OMAD або 2 прийоми",
+    "cook_time_min": 28,
+    "description": "Ситий раціон на великому об'ємі їжі: 650 г запеченої картоплі в аерогрилі дають максимум ситості на мінімум калорій.",
+    "steps": [
+      "Картоплю наріжте дольками, перемішайте з олією та сіллю, запікайте в аерогрилі 20 хв при 195°C (струсніть у середині).",
+      "Поруч або другою закладкою запечіть курку 18 хв при 190°C.",
+      "На десерт — сир кисломолочний із нарізаним яблуком та корицею."
+    ],
+    "slots": [
+      {
+        "label": "Курка для аерогриля",
+        "staple_ids": ["chicken_thigh_bone", "chicken_thigh_fillet", "chicken_fillet"],
+        "net_grams": 400
+      },
+      {
+        "label": "Картопля дольками",
+        "staple_ids": ["potato"],
+        "net_grams": 650
+      },
+      {
+        "label": "Олія для скоринки",
+        "staple_ids": ["sunflower_oil"],
+        "net_grams": 12
+      },
+      {
+        "label": "Сир кисломолочний 0–5%",
+        "staple_ids": ["cottage_cheese_5"],
+        "net_grams": 220
+      },
+      {
+        "label": "Яблука або салат",
+        "staple_ids": ["apple", "sauerkraut", "cabbage_white"],
+        "net_grams": 300
+      }
+    ]
+  },
+  {
+    "id": "airfryer_fish_rice",
+    "name": "Аерогриль + Мультиварка: Запечений хек/минтай із рисом та яйцями",
+    "appliance": "Аерогриль + Мультиварка",
+    "meals_format": "2 прийоми",
+    "cook_time_min": 22,
+    "description": "Легкий рибний день із високим вмістом білка та мінімумом жирів: риба в аерогрилі без панірування + гарнір і молочний перекус.",
+    "steps": [
+      "Розморозьте тушку хека/минтая, промокніть серветкою, посоліть, збризніть олією та запікайте в аерогрилі 14 хв при 185°C.",
+      "Зваріть рис або макарони, додайте варені яйця.",
+      "Сир кисломолочний із кефіром — на вечерю."
+    ],
+    "slots": [
+      {
+        "label": "Риба (або тунець/філе)",
+        "staple_ids": ["white_fish_frozen", "canned_fish_natural", "chicken_fillet"],
+        "net_grams": 420
+      },
+      {
+        "label": "Гарнір (рис / гречка / макарони)",
+        "staple_ids": ["rice", "buckwheat", "pasta"],
+        "net_grams": 165
+      },
+      {
+        "label": "Яйця курячі (~3 шт)",
+        "staple_ids": ["eggs_chicken"],
+        "net_grams": 160
+      },
+      {
+        "label": "Сир кисломолочний 0–5%",
+        "staple_ids": ["cottage_cheese_5"],
+        "net_grams": 200
+      },
+      {
+        "label": "Кефір або грецький йогурт",
+        "staple_ids": ["kefir_lowfat", "greek_yogurt"],
+        "net_grams": 250
+      },
+      {
+        "label": "Олія соняшникова",
+        "staple_ids": ["sunflower_oil"],
+        "net_grams": 10
+      }
+    ]
+  },
+  {
+    "id": "quick_tuna_pasta_omad",
+    "name": "Швидкий раціон за 15 хв: Паста з тунцем, омлет та яблука",
+    "appliance": "Мультиварка / Аерогриль",
+    "meals_format": "OMAD або 2 прийоми",
+    "cook_time_min": 15,
+    "description": "Мінімум готування: відварити макарони, додати тунець у власному соку (або куряче філе) та грецький йогурт як легкий соус.",
+    "steps": [
+      "Зваріть макарони al dente (8–10 хв), злийте воду, змішайте з тунцем (або шматочками філе) та ложкою грецького йогурту.",
+      "З яєць зробіть пишний омлет у формі в аерогрилі (10 хв при 175°C) або в мультиварці.",
+      "Додайте яблука або квашену капусту для клітковини."
+    ],
+    "slots": [
+      {
+        "label": "Тунець у власному соку або філе",
+        "staple_ids": ["canned_fish_natural", "chicken_fillet"],
+        "net_grams": 300
+      },
+      {
+        "label": "Макарони або крупа",
+        "staple_ids": ["pasta", "buckwheat", "rice"],
+        "net_grams": 160
+      },
+      {
+        "label": "Яйця на омлет (~3 шт)",
+        "staple_ids": ["eggs_chicken"],
+        "net_grams": 165
+      },
+      {
+        "label": "Грецький йогурт або сир 5%",
+        "staple_ids": ["greek_yogurt", "cottage_cheese_5"],
+        "net_grams": 240
+      },
+      {
+        "label": "Олія соняшникова",
+        "staple_ids": ["sunflower_oil"],
+        "net_grams": 10
+      },
+      {
+        "label": "Яблука або капуста",
+        "staple_ids": ["apple", "sauerkraut"],
+        "net_grams": 300
+      }
+    ]
+  },
+  {
+    "id": "pressure_budget_stew_bread",
+    "name": "Супер-бюджет у скороварці: Густе рагу з крупою, куркою та хлібом",
+    "appliance": "Мультиварка-скороварка",
+    "meals_format": "OMAD або 2 прийоми",
+    "cook_time_min": 30,
+    "description": "Найдешевший ситний раціон на кожен день: густа похльобка/рагу з перловкою чи гречкою, куркою, капустою, житнім хлібом та сиром.",
+    "steps": [
+      "Складіть у чашу скороварки курку, нашатковану капусту/овочі, промиту крупу, олію, сіль та лавровий лист.",
+      "Залийте водою, готуйте під тиском 20 хв на режимі «Тушкування».",
+      "Подавайте з житнім хлібом/хлібцями; кисломолочний сир — окремим прийомом."
+    ],
+    "slots": [
+      {
+        "label": "Курка для рагу",
+        "staple_ids": ["chicken_thigh_bone", "chicken_fillet", "chicken_liver"],
+        "net_grams": 380
+      },
+      {
+        "label": "Крупа (перловка / гречка / рис)",
+        "staple_ids": ["pearl_barley", "buckwheat", "rice"],
+        "net_grams": 140
+      },
+      {
+        "label": "Овочева база",
+        "staple_ids": ["cabbage_white", "sauerkraut", "carrot", "onion"],
+        "net_grams": 350
+      },
+      {
+        "label": "Хліб житній або хлібці",
+        "staple_ids": ["rye_wholegrain_bread"],
+        "net_grams": 80
+      },
+      {
+        "label": "Сир кисломолочний 0–5%",
+        "staple_ids": ["cottage_cheese_5"],
+        "net_grams": 200
+      },
+      {
+        "label": "Олія соняшникова",
+        "staple_ids": ["sunflower_oil"],
+        "net_grams": 10
+      }
+    ]
+  }
+]

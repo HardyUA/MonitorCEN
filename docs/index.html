@@ -38,6 +38,7 @@
     <nav class="tabs">
       <button class="tab active" data-tab="discounts">Лента акций и скидок</button>
       <button class="tab" data-tab="compare">Сравнение цен за 1 кг / 1 л / 1 шт</button>
+      <button class="tab" data-tab="budget">🍲 Бюджетна кухня</button>
       <button class="tab" data-tab="cart">🛒 Список покупок <span id="cartBadge" class="tab-badge">0</span></button>
     </nav>
 
@@ -250,7 +251,70 @@
       </div>
     </section>
 
-    <!-- TAB 3: SHOPPING LIST -->
+    <!-- TAB 3: BUDGET COOKING -->
+    <section id="tab-budget" class="tab-panel">
+      <div class="budget-header-box">
+        <div>
+          <h2 class="budget-title">🍲 Бюджетна кухня для схуднення</h2>
+          <p class="subtitle">Орієнтир раціонів: ~1500–1700 ккал • 120–140 г білка на день (перерахунок на чисту їстівну вагу нетто)</p>
+        </div>
+        <div class="budget-store-bar" id="budgetStoreBar">
+          <button type="button" class="quick-filter-chip active" data-bstore="all">Усі мережі</button>
+          <button type="button" class="quick-filter-chip" data-bstore="atb">АТБ</button>
+          <button type="button" class="quick-filter-chip" data-bstore="silpo">Сільпо</button>
+          <button type="button" class="quick-filter-chip" data-bstore="eko">ЕКО</button>
+        </div>
+      </div>
+
+      <div class="table-wrap budget-table-wrap">
+        <div class="table-head-bar">
+          <h3>🥩 Найдешевший білок (сортування за ціною 100 г білка)</h3>
+        </div>
+        <table class="compare-table budget-table">
+          <thead>
+            <tr>
+              <th>Продукт (нетто)</th>
+              <th>Найкращий товар у магазині</th>
+              <th>Варіант (Топ-3)</th>
+              <th>Ціна пачки</th>
+              <th>₴ / кг нетто</th>
+              <th>₴ / 100 г білка</th>
+              <th>Дія</th>
+            </tr>
+          </thead>
+          <tbody id="budgetProteinBody"></tbody>
+        </table>
+      </div>
+
+      <div class="table-wrap budget-table-wrap">
+        <div class="table-head-bar">
+          <h3>🌾 Найдешевші вуглеводи, жири та овочі</h3>
+          <div class="budget-sort-pills" id="budgetCarbSortBar">
+            <button type="button" class="subcat-chip active" data-csort="kcal">За ₴ / 1000 ккал</button>
+            <button type="button" class="subcat-chip" data-csort="kg">За ₴ / кг нетто</button>
+          </div>
+        </div>
+        <table class="compare-table budget-table">
+          <thead>
+            <tr>
+              <th>Продукт (нетто)</th>
+              <th>Найкращий товар у магазині</th>
+              <th>Варіант (Топ-3)</th>
+              <th>Ціна пачки</th>
+              <th>₴ / кг нетто</th>
+              <th>₴ / 1000 ккал</th>
+              <th>Дія</th>
+            </tr>
+          </thead>
+          <tbody id="budgetCarbBody"></tbody>
+        </table>
+      </div>
+
+      <h3 class="section-heading">🥘 Бюджетні раціони на день (Аерогриль / Мультиварка-скороварка)</h3>
+      <div id="budgetRecipesGrid" class="recipe-grid"></div>
+    </section>
+
+    <!-- TAB 4: SHOPPING LIST -->
     <section id="tab-cart" class="tab-panel">
       <div class="cart-header-box">
         <div id="cartSummary" class="cart-summary">Список покупок пуст. Нажимайте «+ В список» на нужных товарах.</div>

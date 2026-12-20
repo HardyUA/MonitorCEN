@@ -1370,3 +1370,243 @@ h1 {
   color: #34d399;
   margin-right: 4px;
 }
+
+
+/* Tab: Budget Cooking */
+.budget-header-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.budget-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.budget-store-bar,
+.budget-sort-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.budget-table-wrap {
+  margin-bottom: 20px;
+}
+
+.budget-staple-name {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.budget-staple-meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.budget-metric-strong {
+  color: #34d399;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.variant-select {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  max-width: 170px;
+}
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  gap: 16px;
+  margin-bottom: 42px;
+}
+
+.recipe-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.recipe-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.recipe-head h4 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.recipe-appliance {
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface-2);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+.recipe-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.recipe-macros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.macro-pill {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 4px 8px;
+}
+
+.macro-pill strong {
+  color: var(--text);
+}
+
+.recipe-cost-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: rgba(16, 185, 129, 0.11);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.recipe-daily-cost {
+  font-size: 18px;
+  font-weight: 800;
+  color: #34d399;
+}
+
+.recipe-pack-check {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.recipe-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recipe-slot-row {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.recipe-slot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.recipe-slot-weights {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.recipe-slot-weights strong {
+  color: var(--text);
+}
+
+.recipe-slot-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.recipe-slot-select {
+  flex: 1 1 200px;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.recipe-steps {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.recipe-steps summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.recipe-steps ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.recipe-steps li {
+  margin-bottom: 4px;
+}
+
+.recipe-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+@media (max-width: 760px) {
+  .recipe-grid {
+    grid-template-columns: 1fr;
+  }
+  .budget-table th:nth-child(3),
+  .budget-table td:nth-child(3) {
+    min-width: 120px;
+  }
+}

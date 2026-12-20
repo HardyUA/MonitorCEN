@@ -23,6 +23,11 @@ const state = {
   expandedCats: new Set(),
   cart: [],
   itemLookup: new Map(),
+  budgetData: null,
+  budgetStore: "all",
+  budgetCarbSort: "kcal",
+  budgetTableChoices: {},
+  recipeSlotOverrides: {},
 };
 
 const CART_STORAGE_KEY = "monitorcen_cart_v1";
@@ -1405,6 +1410,370 @@ async function runCompare(query, selectedBrand = null, forceLive = null) {
   renderCompareResults();
 }
 
+async function loadBudgetCooking() {
+  if (state.staticMode) {
+    state.budgetData = (state.snapshot && state.snapshot.budget_cooking) || null;
+  } else {
+    try {
+      const res = await fetch("/api/budget-cooking");
+      if (res.ok) state.budgetData = await res.json();
+    } catch (_) {
+      state.budgetData = null;
+    }
+  }
+  renderBudgetCooking();
+}
+
+function getBudgetCandidates(stapleId) {
+  const best = state.budgetData?.best_offers?.[stapleId];
+  if (!best) return [];
+  const keys = state.budgetStore === "all" ? ["atb", "silpo", "eko"] : [state.budgetStore];
+  const list = [];
+  for (const k of keys) {
+    const arr = best[k] || [];
+    arr.forEach((offer, idx) => {
+      list.push({ storeKey: k, idx, offer });
+    });
+  }
+  list.sort((a, b) => (a.offer.net_price_kg - b.offer.net_price_kg) || (a.offer.price - b.offer.price));
+  return list.slice(0, 3);
+}
+
+function renderBudgetTableRow(staple, mode) {
+  const cands = getBudgetCandidates(staple.id);
+  const chosenIdx = Math.min(state.budgetTableChoices[staple.id] || 0, Math.max(0, cands.length - 1));
+  const picked = cands[chosenIdx]?.offer || null;
+
+  const metaParts = [
+    `${staple.kcal_100g} ккал`,
+    `Б ${staple.protein_100g}г`,
+    staple.yield_factor < 1 ? `вихід ${Math.round(staple.yield_factor * 100)}%` : "нетто 100%",
+  ];
+  const nameCell = `
+    <div class="budget-staple-name">${escapeHtml(staple.name)}</div>
+    <div class="budget-staple-meta">${metaParts.join(" • ")}</div>
+  `;
+
+  if (!picked) {
+    return `
+      <tr style="opacity:0.55">
+        <td>${nameCell}</td>
+        <td colspan="6" style="color:var(--muted)">Немає пропозицій у вибраній мережі</td>
+      </tr>
+    `;
+  }
+
+  const key = cartKey(picked);
+  state.itemLookup.set(key, picked);
+  const inC = isInCart(picked);
+  const titleHtml = picked.product_url
+    ? `<a href="${escapeHtml(picked.product_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(picked.title)} ↗</a>`
+    : escapeHtml(picked.title);
+
+  const variantSelect =
+    cands.length > 1
+      ? `<select class="variant-select budget-var-select" data-sid="${escapeHtml(staple.id)}">
+          ${cands
+            .map(
+              (c, i) =>
+                `<option value="${i}" ${i === chosenIdx ? "selected" : ""}>#${i + 1} ${escapeHtml(c.offer.store_label)} — ${fmtPrice(c.offer.net_price_kg)}/кг</option>`
+            )
+            .join("")}
+        </select>`
+      : `<span style="font-size:11px;color:var(--muted)">1 варіант</span>`;
+
+  const metricVal =
+    mode === "protein"
+      ? picked.price_per_100g_protein != null
+        ? `${fmtPrice(picked.price_per_100g_protein)}`
+        : "—"
+      : picked.price_per_1000_kcal != null
+      ? `${fmtPrice(picked.price_per_1000_kcal)}`
+      : "—";
+
+  return `
+    <tr>
+      <td>${nameCell}</td>
+      <td>
+        <span class="store-pill ${picked.store}" style="margin-right:6px">${escapeHtml(picked.store_label)}</span>
+        ${titleHtml}
+        <div class="budget-staple-meta">${escapeHtml(picked.quantity_display)}${picked.discount_pct > 0 ? ` • акція -${picked.discount_pct}%` : ""}</div>
+      </td>
+      <td>${variantSelect}</td>
+      <td><strong>${fmtPrice(picked.price)}</strong></td>
+      <td>${fmtPrice(picked.net_price_kg)}</td>
+      <td class="budget-metric-strong">${metricVal}</td>
+      <td>
+        <button type="button" class="add-cart-btn ${inC ? "in-cart" : ""}" data-cart-key="${escapeHtml(key)}">${inC ? "✓ В списке" : "+ В список"}</button>
+      </td>
+    </tr>
+  `;
+}
+
+function renderBudgetCooking() {
+  const data = state.budgetData;
+  const pBody = $("#budgetProteinBody");
+  const cBody = $("#budgetCarbBody");
+  const rGrid = $("#budgetRecipesGrid");
+  if (!pBody || !cBody || !rGrid) return;
+
+  if (!data || !data.catalog) {
+    pBody.innerHTML = `<tr><td colspan="7">Дані «Бюджетної кухні» не завантажені.</td></tr>`;
+    cBody.innerHTML = "";
+    rGrid.innerHTML = "";
+    return;
+  }
+
+  const catalogById = Object.fromEntries(data.catalog.map((s) => [s.id, s]));
+
+  // 1. Protein table (sorted by price_per_100g_protein)
+  const proteins = data.catalog
+    .filter((s) => s.role === "protein")
+    .map((s) => {
+      const cands = getBudgetCandidates(s.id);
+      const idx = Math.min(state.budgetTableChoices[s.id] || 0, Math.max(0, cands.length - 1));
+      const best = cands[idx]?.offer || null;
+      return { staple: s, sortVal: best?.price_per_100g_protein ?? 999999 };
+    })
+    .sort((a, b) => a.sortVal - b.sortVal);
+  pBody.innerHTML = proteins.map((x) => renderBudgetTableRow(x.staple, "protein")).join("");
+
+  // 2. Carbs / Fats / Veg table (sorted by price_per_1000_kcal or net_price_kg)
+  const others = data.catalog
+    .filter((s) => s.role !== "protein")
+    .map((s) => {
+      const cands = getBudgetCandidates(s.id);
+      const idx = Math.min(state.budgetTableChoices[s.id] || 0, Math.max(0, cands.length - 1));
+      const best = cands[idx]?.offer || null;
+      const sortVal =
+        state.budgetCarbSort === "kg"
+          ? best?.net_price_kg ?? 999999
+          : best?.price_per_1000_kcal ?? 999999;
+      return { staple: s, sortVal };
+    })
+    .sort((a, b) => a.sortVal - b.sortVal);
+  cBody.innerHTML = others.map((x) => renderBudgetTableRow(x.staple, "kcal")).join("");
+
+  $$(".budget-var-select").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      state.budgetTableChoices[sel.dataset.sid] = Number(sel.value);
+      renderBudgetCooking();
+    });
+  });
+
+  // 3. Recipes evaluated dynamically for the selected store(s)
+  const evaluated = (data.recipes || []).map((recipe) => {
+    let totalKcal = 0;
+    let totalP = 0;
+    let totalF = 0;
+    let totalC = 0;
+    let dailyCost = 0;
+    let missingSlots = 0;
+    const uniquePacks = new Map();
+    const resolvedSlots = [];
+
+    recipe.slots.forEach((slot, sIdx) => {
+      // Collect all candidate offers across all interchangeable staple_ids of this slot
+      const options = [];
+      for (const sid of slot.staple_ids) {
+        const st = catalogById[sid];
+        if (!st) continue;
+        const cands = getBudgetCandidates(sid);
+        cands.forEach((c, cIdx) => {
+          const slotCost = (c.offer.net_price_kg * slot.net_grams) / 1000.0;
+          options.push({
+            optKey: `${sid}|${c.storeKey}|${cIdx}`,
+            staple: st,
+            offer: c.offer,
+            slotCost,
+          });
+        });
+      }
+      options.sort((a, b) => a.slotCost - b.slotCost);
+
+      const overrideKey = `${recipe.id}:${sIdx}`;
+      const chosenOptKey = state.recipeSlotOverrides[overrideKey];
+      const chosen =
+        options.find((o) => o.optKey === chosenOptKey) || options[0] || null;
+
+      if (chosen) {
+        const st = chosen.staple;
+        const mult = slot.net_grams / 100.0;
+        totalKcal += st.kcal_100g * mult;
+        totalP += st.protein_100g * mult;
+        totalF += st.fat_100g * mult;
+        totalC += st.carb_100g * mult;
+        dailyCost += chosen.slotCost;
+        const buyGrams = Math.round(slot.net_grams / (st.yield_factor || 1.0));
+        const pKey = cartKey(chosen.offer);
+        state.itemLookup.set(pKey, chosen.offer);
+        if (!uniquePacks.has(pKey)) uniquePacks.set(pKey, chosen.offer);
+        resolvedSlots.push({ slot, sIdx, chosen, options, buyGrams });
+      } else {
+        missingSlots += 1;
+        const fallbackSt = catalogById[slot.staple_ids[0]];
+        if (fallbackSt) {
+          const mult = slot.net_grams / 100.0;
+          totalKcal += fallbackSt.kcal_100g * mult;
+          totalP += fallbackSt.protein_100g * mult;
+          totalF += fallbackSt.fat_100g * mult;
+          totalC += fallbackSt.carb_100g * mult;
+        }
+        resolvedSlots.push({ slot, sIdx, chosen: null, options: [], buyGrams: slot.net_grams });
+      }
+    });
+
+    const packCheck = [...uniquePacks.values()].reduce((acc, o) => acc + o.price, 0);
+    return {
+      recipe,
+      totalKcal: Math.round(totalKcal),
+      totalP: Math.round(totalP),
+      totalF: Math.round(totalF),
+      totalC: Math.round(totalC),
+      dailyCost: Number(dailyCost.toFixed(2)),
+      packCheck: Number(packCheck.toFixed(2)),
+      missingSlots,
+      packKeys: [...uniquePacks.keys()],
+      resolvedSlots,
+    };
+  });
+
+  evaluated.sort((a, b) => (a.missingSlots - b.missingSlots) || (a.dailyCost - b.dailyCost));
+
+  rGrid.innerHTML = evaluated
+    .map((ev) => {
+      const r = ev.recipe;
+      const slotsHtml = ev.resolvedSlots
+        .map((rs) => {
+          if (!rs.chosen) {
+            return `
+              <div class="recipe-slot-row" style="opacity:0.65">
+                <div class="recipe-slot-top">
+                  <strong>${escapeHtml(rs.slot.label)}</strong>
+                  <span class="recipe-slot-weights">${rs.slot.net_grams} г нетто</span>
+                </div>
+                <div style="color:var(--warn)">Немає пропозицій у вибраній мережі</div>
+              </div>
+            `;
+          }
+          const off = rs.chosen.offer;
+          const linkHtml = off.product_url
+            ? `<a class="table-link-btn" href="${escapeHtml(off.product_url)}" target="_blank" rel="noopener noreferrer">↗</a>`
+            : "";
+          const selectHtml = `<select class="recipe-slot-select" data-rkey="${escapeHtml(`${r.id}:${rs.sIdx}`)}">
+            ${rs.options
+              .map(
+                (o) =>
+                  `<option value="${escapeHtml(o.optKey)}" ${o.optKey === rs.chosen.optKey ? "selected" : ""}>[${escapeHtml(o.offer.store_label)}] ${escapeHtml(o.offer.title.slice(0, 48))} — ${fmtPrice(o.slotCost)}/день (${fmtPrice(o.offer.price)} пачка)</option>`
+              )
+              .join("")}
+          </select>`;
+
+          return `
+            <div class="recipe-slot-row">
+              <div class="recipe-slot-top">
+                <strong>${escapeHtml(rs.slot.label)}</strong>
+                <span class="recipe-slot-weights">${rs.slot.net_grams} г нетто → купити <strong>${rs.buyGrams} г</strong> • <strong style="color:#34d399">${fmtPrice(rs.chosen.slotCost)}</strong></span>
+              </div>
+              <div class="recipe-slot-controls">
+                ${selectHtml}
+                ${linkHtml}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      const stepsHtml = (r.steps || []).length
+        ? `<details class="recipe-steps"><summary>Як готувати (~${r.cook_time_min || 25} хв)</summary><ol>${r.steps.map((st) => `<li>${escapeHtml(st)}</li>`).join("")}</ol></details>`
+        : "";
+
+      const missingWarn =
+        ev.missingSlots > 0
+          ? `<div style="font-size:11px;color:var(--warn)">⚠ ${ev.missingSlots} інгред. відсутні в цій мережі — собівартість часткова</div>`
+          : "";
+
+      return `
+        <article class="recipe-card">
+          <div class="recipe-head">
+            <h4>${escapeHtml(r.name)}</h4>
+            <span class="recipe-appliance">${escapeHtml(r.appliance)}</span>
+          </div>
+          <p class="recipe-desc">${escapeHtml(r.description)}</p>
+          <div class="recipe-macros">
+            <span class="macro-pill"><strong>${ev.totalKcal}</strong> ккал</span>
+            <span class="macro-pill">Білок: <strong>${ev.totalP} г</strong></span>
+            <span class="macro-pill">Жири: <strong>${ev.totalF} г</strong></span>
+            <span class="macro-pill">Вугл: <strong>${ev.totalC} г</strong></span>
+            <span class="macro-pill">${escapeHtml(r.meals_format)}</span>
+          </div>
+          <div class="recipe-cost-box">
+            <div>
+              <div style="font-size:11px;color:var(--muted)">Собівартість 1 дня</div>
+              <div class="recipe-daily-cost">${fmtPrice(ev.dailyCost)}</div>
+            </div>
+            <div class="recipe-pack-check">
+              Чек закупівлі пачками: <strong style="color:var(--text)">${fmtPrice(ev.packCheck)}</strong>
+            </div>
+          </div>
+          ${missingWarn}
+          <div class="recipe-slots">${slotsHtml}</div>
+          ${stepsHtml}
+          <div class="recipe-footer">
+            <button type="button" class="btn btn-primary btn-sm add-recipe-cart-btn" data-pack-keys="${escapeHtml(ev.packKeys.join(","))}">🛒 У список покупок (${ev.packKeys.length} поз.)</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  $$(".recipe-slot-select").forEach((sel) => {
+    sel.addEventListener("change", () => {
+      state.recipeSlotOverrides[sel.dataset.rkey] = sel.value;
+      renderBudgetCooking();
+    });
+  });
+
+  $$(".add-recipe-cart-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const keys = (btn.dataset.packKeys || "").split(",").filter(Boolean);
+      let added = 0;
+      for (const k of keys) {
+        if (!state.cart.some((x) => x.key === k)) {
+          const prod = state.itemLookup.get(k);
+          if (prod) {
+            state.cart.push({
+              key: k,
+              store: prod.store,
+              store_label: prod.store_label,
+              title: prod.title,
+              price: prod.price,
+              old_price: prod.old_price || null,
+              discount_pct: prod.discount_pct || 0,
+              savings_uah: prod.savings_uah || 0,
+              quantity_display: prod.quantity_display,
+              unit_price: prod.unit_price,
+              base_unit: prod.base_unit,
+              product_url: prod.product_url || "",
+              qty: 1,
+              bought: false,
+            });
+            added += 1;
+          }
+        }
+      }
+      saveCart();
+      renderCart();
+      renderBudgetCooking();
+      showToast(
+        added > 0
+          ? `Додано ${added} товарів рецепта у список покупок`
+          : "Усі товари цього рецепта вже у списку покупок"
+      );
+    });
+  });
+}
+
 function bindEvents() {
   // Tabs
   $$(".tab").forEach((tab) => {
@@ -1508,10 +1877,32 @@ function bindEvents() {
     loadDiscounts(false);
   });
 
-  // Delegate compare slot cart button clicks
+  // Delegate compare & budget cart button clicks
   $("#tab-compare").addEventListener("click", (e) => {
     const btn = e.target.closest(".add-cart-btn");
     if (btn && btn.dataset.cartKey) toggleCartItemByKey(btn.dataset.cartKey);
+  });
+  $("#tab-budget").addEventListener("click", (e) => {
+    const btn = e.target.closest(".add-cart-btn");
+    if (btn && btn.dataset.cartKey) toggleCartItemByKey(btn.dataset.cartKey);
+  });
+  $$("#budgetStoreBar .quick-filter-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$("#budgetStoreBar .quick-filter-chip").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.budgetStore = btn.dataset.bstore || "all";
+      state.budgetTableChoices = {};
+      state.recipeSlotOverrides = {};
+      renderBudgetCooking();
+    });
+  });
+  $$("#budgetCarbSortBar .subcat-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $$("#budgetCarbSortBar .subcat-chip").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.budgetCarbSort = btn.dataset.csort || "kcal";
+      renderBudgetCooking();
+    });
   });
 
   // Back to top button
@@ -1630,5 +2021,6 @@ async function detectMode() {
   await detectMode();
   await fetchStats();
   await loadDiscounts(false);
+  await loadBudgetCooking();
   renderCart();
 })();

@@ -11,6 +11,7 @@ from app.models import (
     StoreId,
     SyncResult,
 )
+from app.services.diet_matcher import build_budget_cooking
 from app.services.matcher import build_comparison_view, build_query_plan
 
 router = APIRouter(prefix="/api", tags=["supermarket"])
@@ -160,6 +161,15 @@ async def trigger_sync(
         res = await sync_service.sync_store(store, max_pages=max_pages)  # type: ignore[arg-type]
         return [res]
     return []
+
+
+@router.get("/budget-cooking")
+def get_budget_cooking(request: Request) -> dict:
+    db = request.app.state.db
+    items, _ = db.query_discounts(
+        promo_only=False, sort="unit_price_asc", limit=15000, offset=0
+    )
+    return build_budget_cooking(items)
 
 
 @router.post("/import-html", response_model=SyncResult)

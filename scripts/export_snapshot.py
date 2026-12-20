@@ -15,6 +15,7 @@ from app.config import settings
 from app.db import Database
 from app.models import NormalizedProduct, STORE_LABELS
 from app.services.brands import BRAND_ALIAS_LOOKUP, PRIVATE_LABEL_STORES, extract_canonical_brand
+from app.services.diet_matcher import build_budget_cooking
 from app.services.matcher import _SYNONYMS
 from app.services.normalizer import NON_FOOD_CATEGORIES, classify_category
 from app.services.sync import SyncService
@@ -33,6 +34,14 @@ STAPLE_QUERIES = [
     "чай",
     "яйця",
     "філе куряче",
+    "стегно куряче",
+    "гомілка куряча",
+    "печінка куряча",
+    "серце куряче",
+    "хек",
+    "минтай",
+    "тунець у власному соку",
+    "йогурт грецький",
     "сир твердий",
     "сир кисломолочний",
     "сметана",
@@ -40,8 +49,17 @@ STAPLE_QUERIES = [
     "цукор",
     "борошно",
     "крупа гречана",
+    "крупа перлова",
     "рис",
     "макарони",
+    "вівсяні пластівці",
+    "хліб житній",
+    "картопля",
+    "капуста білоголова",
+    "капуста квашена",
+    "морква",
+    "цибуля ріпчаста",
+    "яблуко",
     "ковбаса",
     "сосиски",
     "шоколад",
@@ -160,15 +178,18 @@ async def build_snapshot(
         "brands_map": {k: [v[0], v[1]] for k, v in BRAND_ALIAS_LOOKUP.items()},
         "private_labels": list(PRIVATE_LABEL_STORES.keys()),
         "non_food_categories": sorted(NON_FOOD_CATEGORIES),
+        "budget_cooking": build_budget_cooking(all_items),
         "items": compact_items,
     }
 
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
     SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SNAPSHOT_PATH.write_text(
+    tmp_snap = SNAPSHOT_PATH.with_suffix(".json.tmp")
+    tmp_snap.write_text(
         json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
+    tmp_snap.replace(SNAPSHOT_PATH)
 
     # Copy static frontend into docs/ for GitHub Pages
     for asset in ("styles.css", "app.js", "manifest.json"):
