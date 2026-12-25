@@ -1009,52 +1009,166 @@ function renderProductCard(p) {
   `;
 }
 
+function getCurrentDiscountFilters() {
+  const stores = getSelectedStores();
+  const category = state.selectedCategory || $("#categorySelect").value;
+  const subcategory = state.selectedSubcategory;
+  const brand = state.selectedDiscountBrand;
+  const baseUnit = $("#baseUnitSelect").value;
+  const maxPriceRaw = $("#maxPriceInput").value.trim();
+  const maxPrice = maxPriceRaw && Number(maxPriceRaw) > 0 ? Number(maxPriceRaw) : 0;
+  const q = $("#discountSearch").value.trim();
+  const excludeCategories = getActiveExcludedCategories();
+  const minDiscount = Number($("#minDiscountRange").value || 0);
+  const sort = $("#sortSelect").value;
+
+  const params = new URLSearchParams({
+    min_discount: String(minDiscount),
+    sort,
+    promo_only: "true",
+  });
+  if (stores.length > 0) params.set("stores", stores.join(","));
+  if (category) params.set("category", category);
+  if (subcategory) params.set("subcategory", subcategory);
+  if (brand) params.set("brand", brand);
+  if (excludeCategories.length > 0) params.set("exclude_categories", excludeCategories.join("|"));
+  if (baseUnit) params.set("base_unit", baseUnit);
+  if (maxPrice > 0) params.set("max_price", String(maxPrice));
+  if (q) params.set("q", q);
+
+  const activeFilters = {};
+  if (stores.length > 0) activeFilters.stores = stores;
+  if (category) activeFilters.category = category;
+  if (subcategory) activeFilters.subcategory = subcategory;
+  if (brand) activeFilters.brand = brand;
+  if (excludeCategories.length > 0) activeFilters.exclude_categories = excludeCategories;
+  if (baseUnit) activeFilters.base_unit = baseUnit;
+  if (minDiscount > 0) activeFilters.min_discount = minDiscount;
+  if (maxPrice > 0) activeFilters.max_price = maxPrice;
+  if (q) activeFilters.q = q;
+  if (sort) activeFilters.sort = sort;
+
+  return {
+    stores,
+    category,
+    subcategory,
+    brand,
+    excludeCategories,
+    baseUnit,
+    minDiscount,
+    maxPrice,
+    q,
+    sort,
+    params,
+    activeFilters,
+  };
+}
+
+function formatItemForLlmJson(it) {
+  const entry = {
+    store: it.store_label || it.store,
+    title: it.title,
+    category: it.category_unified,
+  };
+  if (it.subcategory) entry.subcategory = it.subcategory;
+  if (it.brand) entry.brand = it.brand;
+  entry.price = it.price;
+  if (it.old_price !== null && it.old_price !== undefined) entry.old_price = it.old_price;
+  if (it.discount_pct) entry.discount_pct = it.discount_pct;
+  if (it.quantity_display) entry.qty = it.quantity_display;
+  entry.unit_price = it.unit_price;
+  entry.base_unit = it.base_unit;
+  if (it.promo_until) entry.valid_until = it.promo_until;
+  if (it.product_url) entry.url = it.product_url;
+  return entry;
+}
+
+function triggerJsonDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportDiscountsJson() {
+  const filters = getCurrentDiscountFilters();
+  const btn = $("#exportPromosJsonBtn");
+  const today = new Date().toISOString().slice(0, 10);
+  const filename = `monitorcen_promos_${today}.json`;
+
+  if (btn) btn.disabled = true;
+  try {
+    if (state.staticMode) {
+      const res = staticQueryDiscounts({
+        stores: filters.stores,
+        category: filters.category,
+        subcategory: filters.subcategory,
+        brand: filters.brand,
+        excludeCategories: filters.excludeCategories,
+        baseUnit: filters.baseUnit,
+        minDiscount: filters.minDiscount,
+        maxPrice: filters.maxPrice,
+        q: filters.q,
+        promoOnly: true,
+        sort: filters.sort,
+        limit: 100000,
+        offset: 0,
+      });
+      const payload = {
+        exported_at: new Date().toISOString(),
+        source: "MonitorCEN",
+        filters: filters.activeFilters,
+        total: res.items.length,
+        items: res.items.map(formatItemForLlmJson),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {
+        type: "application/json;charset=utf-8",
+      });
+      triggerJsonDownload(blob, filename);
+      showToast(`Скачано ${res.items.length} акционных товаров в JSON`);
+    } else {
+      const res = await fetch(`/api/discounts/export?${filters.params.toString()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      triggerJsonDownload(blob, filename);
+      showToast(`Скачано ${state.total} акционных товаров в JSON`);
+    }
+  } catch (err) {
+    showToast(`Не удалось скачать JSON: ${err.message || err}`, "warn");
+  } finally {
+    if (btn) btn.disabled = state.total === 0;
+  }
+}
+
 async function loadDiscounts(append = false) {
   if (!append) {
     state.offset = 0;
     state.items = [];
   }
 
-  const stores = getSelectedStores();
-  const cat = state.selectedCategory || $("#categorySelect").value;
-  const subcat = state.selectedSubcategory;
-  const brand = state.selectedDiscountBrand;
-  const unit = $("#baseUnitSelect").value;
-  const maxPrice = $("#maxPriceInput").value.trim();
-  const q = $("#discountSearch").value.trim();
-
-  const excludedCats = getActiveExcludedCategories();
-
-  const params = new URLSearchParams({
-    limit: String(state.limit),
-    offset: String(state.offset),
-    min_discount: $("#minDiscountRange").value,
-    sort: $("#sortSelect").value,
-    promo_only: "true",
-  });
-  if (stores.length > 0) params.set("stores", stores.join(","));
-  if (cat) params.set("category", cat);
-  if (subcat) params.set("subcategory", subcat);
-  if (brand) params.set("brand", brand);
-  if (excludedCats.length > 0) params.set("exclude_categories", excludedCats.join("|"));
-  if (unit) params.set("base_unit", unit);
-  if (maxPrice && Number(maxPrice) > 0) params.set("max_price", maxPrice);
-  if (q) params.set("q", q);
+  const filters = getCurrentDiscountFilters();
+  const params = new URLSearchParams(filters.params);
+  params.set("limit", String(state.limit));
+  params.set("offset", String(state.offset));
 
   let data;
   if (state.staticMode) {
     data = staticQueryDiscounts({
-      stores,
-      category: cat,
-      subcategory: subcat,
-      brand,
-      excludeCategories: excludedCats,
-      baseUnit: unit,
-      minDiscount: Number($("#minDiscountRange").value || 0),
-      maxPrice: maxPrice ? Number(maxPrice) : 0,
-      q,
+      stores: filters.stores,
+      category: filters.category,
+      subcategory: filters.subcategory,
+      brand: filters.brand,
+      excludeCategories: filters.excludeCategories,
+      baseUnit: filters.baseUnit,
+      minDiscount: filters.minDiscount,
+      maxPrice: filters.maxPrice,
+      q: filters.q,
       promoOnly: true,
-      sort: $("#sortSelect").value,
+      sort: filters.sort,
       limit: state.limit,
       offset: state.offset,
     });
@@ -1074,6 +1188,12 @@ async function loadDiscounts(append = false) {
     data.total > 0
       ? `Найдено акций: ${data.total} (показано ${state.items.length})`
       : "Акции не найдены. Ослабьте фильтры или выберите другую категорию.";
+
+  const exportBtn = $("#exportPromosJsonBtn");
+  if (exportBtn) {
+    exportBtn.disabled = data.total === 0;
+    exportBtn.textContent = data.total > 0 ? `📥 Скачать JSON (${data.total})` : "📥 Скачать JSON";
+  }
 
   $("#discountsGrid").innerHTML = state.items.map(renderProductCard).join("");
   $$("#discountsGrid .add-cart-btn").forEach((btn) => {
@@ -1844,6 +1964,7 @@ function bindEvents() {
   });
   $("#closeCatalogBtn").addEventListener("click", closeMobileCatalog);
   $("#catalogBackdrop").addEventListener("click", closeMobileCatalog);
+  $("#exportPromosJsonBtn")?.addEventListener("click", exportDiscountsJson);
 
   $("#copyCartBtn").addEventListener("click", async () => {
     if (!state.cart.length) return;

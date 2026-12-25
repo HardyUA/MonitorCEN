@@ -133,3 +133,26 @@ def test_api_budget_cooking_endpoint():
     assert "catalog" in payload
     assert "recipes" in payload
     assert "best_offers" in payload
+
+
+def test_api_discounts_export_endpoint():
+    client = TestClient(app)
+    resp = client.get(
+        "/api/discounts/export",
+        params={"min_discount": 20, "exclude_categories": "Алкоголь|Товари для тварин"},
+    )
+    assert resp.status_code == 200
+    disposition = resp.headers.get("content-disposition", "")
+    assert "attachment;" in disposition
+    assert ".json" in disposition
+    payload = resp.json()
+    assert "exported_at" in payload
+    assert payload["source"] == "MonitorCEN"
+    assert payload["total"] == len(payload["items"])
+    assert payload["filters"]["min_discount"] == 20
+    assert payload["filters"]["exclude_categories"] == ["Алкоголь", "Товари для тварин"]
+    for it in payload["items"]:
+        assert it["discount_pct"] >= 20
+        assert it["category"] not in ("Алкоголь", "Товари для тварин")
+        assert "store" in it and "title" in it and "price" in it
+        assert "unit_price" in it and "base_unit" in it

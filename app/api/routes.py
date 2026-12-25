@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, File, Query, Request, UploadFile
+from fastapi.responses import JSONResponse
 
 from app.models import (
     CompareResponse,
@@ -92,6 +94,119 @@ def get_discounts(
     )
     return DiscountsResponse(
         total=total, limit=limit, offset=offset, items=items, top_brands=top_brands
+    )
+
+
+def _format_item_for_llm_json(item) -> dict:
+    entry: dict = {
+        "store": item.store_label or item.store,
+        "title": item.title,
+        "category": item.category_unified,
+    }
+    if item.subcategory:
+        entry["subcategory"] = item.subcategory
+    if item.brand:
+        entry["brand"] = item.brand
+    entry["price"] = item.price
+    if item.old_price is not None:
+        entry["old_price"] = item.old_price
+    if item.discount_pct:
+        entry["discount_pct"] = item.discount_pct
+    if item.quantity_display:
+        entry["qty"] = item.quantity_display
+    entry["unit_price"] = item.unit_price
+    entry["base_unit"] = item.base_unit
+    if item.promo_until:
+        entry["valid_until"] = item.promo_until
+    if item.product_url:
+        entry["url"] = item.product_url
+    return entry
+
+
+@router.get("/discounts/export")
+def export_discounts_json(
+    request: Request,
+    stores: Optional[str] = Query(default=None, description="Comma-separated store ids"),
+    category: Optional[str] = Query(default=None),
+    subcategory: Optional[str] = Query(default=None),
+    brand: Optional[str] = Query(default=None),
+    food_only: bool = Query(default=False),
+    exclude_categories: Optional[str] = Query(default=None, description="Pipe-separated excluded categories"),
+    base_unit: Optional[str] = Query(default=None),
+    min_discount: int = Query(default=0, ge=0, le=99),
+    max_price: Optional[float] = Query(default=None, gt=0),
+    q: Optional[str] = Query(default=None),
+    promo_only: bool = Query(default=True),
+    sort: str = Query(default="discount_desc"),
+) -> JSONResponse:
+    db = request.app.state.db
+    store_list = [s.strip() for s in stores.split(",") if s.strip()] if stores else None
+    excluded_list = (
+        [c.strip() for c in exclude_categories.split("|") if c.strip()]
+        if exclude_categories
+        else None
+    )
+    term_groups: list[list[str]] = []
+    exclude_terms: list[str] = []
+    if q and q.strip():
+        term_groups, exclude_terms, _ = build_query_plan(q)
+
+    items, _ = db.query_discounts(
+        stores=store_list,
+        category=category or None,
+        subcategory=subcategory or None,
+        brand=brand or None,
+        food_only=food_only,
+        exclude_categories=excluded_list,
+        base_unit=base_unit or None,
+        min_discount=min_discount,
+        max_price=max_price,
+        term_groups=term_groups,
+        exclude_terms=exclude_terms,
+        promo_only=promo_only,
+        sort=sort,
+        limit=50000,
+        offset=0,
+    )
+
+    now = datetime.now(timezone.utc)
+    filters: dict = {}
+    if store_list:
+        filters["stores"] = store_list
+    if category:
+        filters["category"] = category
+    if subcategory:
+        filters["subcategory"] = subcategory
+    if brand:
+        filters["brand"] = brand
+    if food_only:
+        filters["food_only"] = True
+    if excluded_list:
+        filters["exclude_categories"] = excluded_list
+    if base_unit:
+        filters["base_unit"] = base_unit
+    if min_discount > 0:
+        filters["min_discount"] = min_discount
+    if max_price is not None:
+        filters["max_price"] = max_price
+    if q and q.strip():
+        filters["q"] = q.strip()
+    if not promo_only:
+        filters["promo_only"] = False
+    if sort:
+        filters["sort"] = sort
+
+    payload = {
+        "exported_at": now.isoformat(),
+        "source": "MonitorCEN",
+        "filters": filters,
+        "total": len(items),
+        "items": [_format_item_for_llm_json(it) for it in items],
+    }
+    filename = f"monitorcen_promos_{now.strftime('%Y-%m-%d')}.json"
+    return JSONResponse(
+        content=payload,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
