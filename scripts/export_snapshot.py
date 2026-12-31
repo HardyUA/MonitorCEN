@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import shutil
 import sys
@@ -191,12 +192,21 @@ async def build_snapshot(
     )
     tmp_snap.replace(SNAPSHOT_PATH)
 
-    # Copy static frontend into docs/ for GitHub Pages
+    # Copy static frontend into docs/ for GitHub Pages with content-hash cache busting
+    asset_hashes: dict[str, str] = {}
     for asset in ("styles.css", "app.js", "manifest.json"):
-        shutil.copy2(STATIC_SRC / asset, DOCS_DIR / asset)
+        src = STATIC_SRC / asset
+        shutil.copy2(src, DOCS_DIR / asset)
+        asset_hashes[asset] = hashlib.md5(src.read_bytes()).hexdigest()[:8]
 
     index_html = (STATIC_SRC / "index.html").read_text(encoding="utf-8")
     index_html = index_html.replace('href="/static/', 'href="./').replace('src="/static/', 'src="./')
+    index_html = index_html.replace(
+        'href="./styles.css"', f'href="./styles.css?v={asset_hashes["styles.css"]}"'
+    )
+    index_html = index_html.replace(
+        'src="./app.js"', f'src="./app.js?v={asset_hashes["app.js"]}"'
+    )
     (DOCS_DIR / "index.html").write_text(index_html, encoding="utf-8")
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 

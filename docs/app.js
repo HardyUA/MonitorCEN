@@ -30,6 +30,7 @@ const state = {
   recipeSlotOverrides: {},
   glovoData: null,
   glovoLoaded: false,
+  glovoLoading: false,
   glovoView: "dishes",
   glovoLimit: 48,
   glovoShown: 48,
@@ -1970,6 +1971,7 @@ function updateGlovoMeta() {
 }
 
 async function loadGlovoData(force = false) {
+  if (state.glovoLoading) return;
   if (state.glovoLoaded && !force) {
     renderGlovo();
     return;
@@ -1977,9 +1979,10 @@ async function loadGlovoData(force = false) {
   const syncBtn = $("#glovoSyncBtn");
   if (state.staticMode && syncBtn) syncBtn.classList.add("hidden");
 
+  state.glovoLoading = true;
   try {
-    const url = state.staticMode ? "./data/glovo.json" : "/api/glovo";
-    const res = await fetch(url);
+    const url = state.staticMode ? `./data/glovo.json?t=${Date.now()}` : "/api/glovo";
+    const res = await fetch(url, { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     state.glovoData = await res.json();
     state.glovoLoaded = true;
@@ -1991,6 +1994,8 @@ async function loadGlovoData(force = false) {
     $("#glovoMeta").textContent = "Данные Glovo ещё не загружены.";
     $("#glovoCount").textContent = `Ошибка загрузки: ${err.message || err}`;
     $("#glovoGrid").innerHTML = "";
+  } finally {
+    state.glovoLoading = false;
   }
 }
 
@@ -2595,4 +2600,5 @@ async function detectMode() {
   await loadDiscounts(false);
   await loadBudgetCooking();
   renderCart();
+  loadGlovoData(false);
 })();
