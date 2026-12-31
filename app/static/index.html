@@ -40,6 +40,7 @@
       <button class="tab" data-tab="compare">Сравнение цен за 1 кг / 1 л / 1 шт</button>
       <button class="tab" data-tab="budget">🍲 Бюджетна кухня</button>
       <button class="tab" data-tab="glovo">🛵 Glovo Їжа</button>
+      <button class="tab" data-tab="puzata">🥟 Пузата Хата</button>
       <button class="tab" data-tab="cart">🛒 Список покупок <span id="cartBadge" class="tab-badge">0</span></button>
     </nav>
 
@@ -389,7 +390,68 @@
       </div>
     </section>
 
-    <!-- TAB 5: SHOPPING LIST -->
+    <!-- TAB 5: PUZATA HATA (CHOICEQR) -->
+    <section id="tab-puzata" class="tab-panel">
+      <div class="glovo-header">
+        <div>
+          <h2 id="puzataTitle">🥟 Пузата Хата</h2>
+          <p id="puzataMeta" class="subtitle">Загрузка данных...</p>
+        </div>
+        <div class="glovo-header-actions">
+          <button type="button" id="puzataSyncBtn" class="btn btn-primary btn-sm">🔄 Обновить меню</button>
+          <button type="button" id="puzataExportJsonBtn" class="btn btn-secondary btn-sm">📥 Скачать JSON</button>
+          <a class="btn btn-secondary btn-sm" href="https://puzatahata43-delivery.choiceqr.com/takeaway/section:osnovne-menyu/" target="_blank" rel="noopener noreferrer">Открыть меню ↗</a>
+        </div>
+      </div>
+
+      <div id="puzataCatPills" class="quick-nav-bar"></div>
+
+      <div class="filters-bar">
+        <input
+          id="puzataSearch"
+          type="search"
+          class="input search-input"
+          placeholder="Поиск блюда или описания: борщ, вареники, котлета, салат..."
+        />
+
+        <select id="puzataCategorySelect" class="select">
+          <option value="">Все категории</option>
+        </select>
+
+        <input
+          id="puzataMaxPrice"
+          type="number"
+          min="1"
+          step="10"
+          class="input max-price-input"
+          placeholder="До ₴"
+          title="Максимальная цена блюда"
+        />
+
+        <button type="button" id="puzataLowKcalChip" class="quick-filter-chip">🥗 До 200 ккал/100г</button>
+
+        <select id="puzataSortSelect" class="select">
+          <option value="category_order">По категориям меню</option>
+          <option value="price_asc">Цена: дешевле → дороже</option>
+          <option value="price_desc">Цена: дороже → дешевле</option>
+          <option value="unit_asc">За 100 г / 100 мл: дешевле → дороже</option>
+          <option value="kcal_asc">Меньше ккал / 100 г</option>
+          <option value="name_asc">По названию (А → Я)</option>
+        </select>
+      </div>
+
+      <div class="results-meta">
+        <span id="puzataCount">Загрузка...</span>
+      </div>
+
+      <div id="puzataGrid" class="product-grid"></div>
+
+      <div class="pagination-wrap">
+        <button id="puzataLoadMoreBtn" class="btn btn-secondary hidden">Показать ещё</button>
+      </div>
+    </section>
+
+    <!-- TAB 6: SHOPPING LIST -->
     <section id="tab-cart" class="tab-panel">
       <div class="cart-header-box">
         <div id="cartSummary" class="cart-summary">Список покупок пуст. Нажимайте «+ В список» на нужных товарах.</div>

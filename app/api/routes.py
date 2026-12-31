@@ -16,6 +16,7 @@ from app.models import (
     SyncResult,
 )
 from app.parsers.glovo import GlovoParser
+from app.parsers.puzata_hata import PuzataHataParser
 from app.services.diet_matcher import build_budget_cooking
 from app.services.matcher import build_comparison_view, build_query_plan
 
@@ -336,6 +337,43 @@ async def sync_glovo_data(
     tmp_path = _GLOVO_LOCAL_PATH.with_suffix(".json.tmp")
     tmp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp_path.replace(_GLOVO_LOCAL_PATH)
+    return data
+
+
+_PUZATA_LOCAL_PATH = Path("data/puzata_hata.json")
+_PUZATA_DOCS_PATH = Path("docs/data/puzata_hata.json")
+
+
+def _load_puzata_cache() -> dict:
+    for p in (_PUZATA_LOCAL_PATH, _PUZATA_DOCS_PATH):
+        if p.exists():
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+    return {
+        "scraped_at": None,
+        "source": "puzata_hata",
+        "place_name": "Пузата Хата",
+        "source_url": "",
+        "total_items": 0,
+        "categories": [],
+        "items": [],
+    }
+
+
+@router.get("/puzata-hata")
+def get_puzata_hata_data() -> dict:
+    return _load_puzata_cache()
+
+
+@router.post("/puzata-hata/sync")
+async def sync_puzata_hata_data() -> dict:
+    data = await PuzataHataParser().fetch_menu()
+    _PUZATA_LOCAL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = _PUZATA_LOCAL_PATH.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_path.replace(_PUZATA_LOCAL_PATH)
     return data
 
 

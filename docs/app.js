@@ -38,6 +38,14 @@ const state = {
   glovoFreeDelivery: false,
   glovoNoPrimeOnly: false,
   glovoHotOnly: false,
+  puzataData: null,
+  puzataLoaded: false,
+  puzataLoading: false,
+  puzataCategory: "",
+  puzataLowKcal: false,
+  puzataLimit: 48,
+  puzataShown: 48,
+  puzataSearchTimer: null,
 };
 
 const CART_STORAGE_KEY = "monitorcen_cart_v1";
@@ -2339,6 +2347,242 @@ function exportGlovoJson() {
   showToast(`Скачано ${rows.length} записей Glovo в JSON`);
 }
 
+// ---------- PUZATA HATA (CHOICEQR) TAB ----------
+function updatePuzataMeta() {
+  const titleEl = $("#puzataTitle");
+  const metaEl = $("#puzataMeta");
+  const d = state.puzataData;
+  if (!d) {
+    if (metaEl) metaEl.textContent = "Нет данных Пузата Хата";
+    return;
+  }
+  if (titleEl) titleEl.textContent = `🥟 ${d.place_name || "Пузата Хата"}`;
+  if (metaEl) {
+    const dt = d.scraped_at ? new Date(d.scraped_at).toLocaleString("ru-RU") : "—";
+    const cats = (d.categories || []).length;
+    metaEl.textContent = `Обновлено: ${dt} • Категорий: ${cats} • Блюд: ${d.total_items || 0}`;
+  }
+}
+
+function renderPuzataCategoryControls() {
+  const cats = (state.puzataData && state.puzataData.categories) || [];
+  const sel = $("#puzataCategorySelect");
+  const pills = $("#puzataCatPills");
+  const total = (state.puzataData && state.puzataData.total_items) || 0;
+
+  if (sel) {
+    sel.innerHTML =
+      `<option value="">Все категории (${total})</option>` +
+      cats
+        .map(
+          (c) =>
+            `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${c.count})</option>`
+        )
+        .join("");
+    sel.value = state.puzataCategory;
+  }
+  if (pills) {
+    const allChip = `<button type="button" class="quick-filter-chip ${
+      !state.puzataCategory ? "active" : ""
+    }" data-pcat="">Усі (${total})</button>`;
+    const catChips = cats
+      .map(
+        (c) =>
+          `<button type="button" class="quick-filter-chip ${
+            state.puzataCategory === c.name ? "active" : ""
+          }" data-pcat="${escapeHtml(c.name)}">${escapeHtml(c.name)} (${c.count})</button>`
+      )
+      .join("");
+    pills.innerHTML = allChip + catChips;
+  }
+}
+
+async function loadPuzataData(force = false) {
+  if (state.puzataLoading) return;
+  if (state.puzataLoaded && !force) {
+    renderPuzata();
+    return;
+  }
+  const syncBtn = $("#puzataSyncBtn");
+  if (state.staticMode && syncBtn) syncBtn.classList.add("hidden");
+
+  state.puzataLoading = true;
+  try {
+    const url = state.staticMode ? `./data/puzata_hata.json?t=${Date.now()}` : "/api/puzata-hata";
+    const res = await fetch(url, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.puzataData = await res.json();
+    state.puzataLoaded = true;
+    updatePuzataMeta();
+    renderPuzataCategoryControls();
+    renderPuzata();
+  } catch (err) {
+    if ($("#puzataMeta")) $("#puzataMeta").textContent = "Данные Пузата Хата ещё не загружены.";
+    if ($("#puzataCount")) $("#puzataCount").textContent = `Ошибка загрузки: ${err.message || err}`;
+    if ($("#puzataGrid")) $("#puzataGrid").innerHTML = "";
+  } finally {
+    state.puzataLoading = false;
+  }
+}
+
+async function syncPuzataNow() {
+  const btn = $("#puzataSyncBtn");
+  if (!btn || state.staticMode) return;
+  btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = "⏳ Обновление...";
+  try {
+    const res = await fetch("/api/puzata-hata/sync", { method: "POST" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.puzataData = await res.json();
+    state.puzataLoaded = true;
+    state.puzataShown = state.puzataLimit;
+    updatePuzataMeta();
+    renderPuzataCategoryControls();
+    renderPuzata();
+    showToast(`Пузата Хата обновлена: ${state.puzataData.total_items} блюд`);
+  } catch (err) {
+    showToast(`Ошибка обновления: ${err.message || err}`, "warn");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+  }
+}
+
+function getFilteredPuzataItems() {
+  const items = (state.puzataData && state.puzataData.items) || [];
+  const q = ($("#puzataSearch")?.value || "").trim().toLowerCase();
+  const cat = state.puzataCategory || "";
+  const maxPriceRaw = ($("#puzataMaxPrice")?.value || "").trim();
+  const maxPrice = maxPriceRaw && Number(maxPriceRaw) > 0 ? Number(maxPriceRaw) : 0;
+  const sort = $("#puzataSortSelect")?.value || "category_order";
+
+  const filtered = items.filter((it) => {
+    if (cat && it.category !== cat) return false;
+    if (maxPrice > 0 && Number(it.price || 0) > maxPrice) return false;
+    if (state.puzataLowKcal && !(it.kcal_100g && Number(it.kcal_100g) <= 200)) return false;
+    if (q) {
+      const hay = `${it.name || ""} ${it.description || ""} ${it.category || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (sort === "price_asc") {
+    filtered.sort((a, b) => (a.price || 0) - (b.price || 0));
+  } else if (sort === "price_desc") {
+    filtered.sort((a, b) => (b.price || 0) - (a.price || 0));
+  } else if (sort === "unit_asc") {
+    filtered.sort((a, b) => (a.price_per_100 || 999999) - (b.price_per_100 || 999999));
+  } else if (sort === "kcal_asc") {
+    filtered.sort((a, b) => (a.kcal_100g || 999999) - (b.kcal_100g || 999999));
+  } else if (sort === "name_asc") {
+    filtered.sort((a, b) => (a.name || "").localeCompare(b.name || "", "uk"));
+  }
+
+  return filtered;
+}
+
+function renderPuzataCard(it) {
+  const imgInner = it.image_url
+    ? `<img src="${escapeHtml(it.image_url)}" alt="${escapeHtml(it.name)}" loading="lazy" />`
+    : `<div class="glovo-no-img">🥟 ${escapeHtml(it.category || "Страва")}</div>`;
+  const imgHtml = it.url
+    ? `<a class="card-media-link" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">${imgInner}</a>`
+    : imgInner;
+  const kcalBadge = it.kcal_100g
+    ? `<span class="discount-badge puzata-kcal-badge">${it.kcal_100g} ккал</span>`
+    : "";
+  const unitHtml =
+    it.price_per_100 && it.unit_100_label
+      ? `<div class="unit-box">
+          <span>${escapeHtml(it.weight_display || "")}</span>
+          <strong>${fmtPrice(it.price_per_100)} / ${escapeHtml(it.unit_100_label)}</strong>
+        </div>`
+      : it.weight_display
+        ? `<div class="unit-box"><span>${escapeHtml(it.weight_display)}</span><strong>—</strong></div>`
+        : "";
+
+  return `
+    <article class="product-card">
+      <div class="card-media glovo-media">
+        <span class="store-pill puzata">${escapeHtml(it.category || "Меню")}</span>
+        ${kcalBadge}
+        ${imgHtml}
+      </div>
+      <div class="card-body">
+        <div class="card-cat">
+          <span>${escapeHtml(it.category || "Пузата Хата")}</span>
+          <span>${it.kcal_100g ? `${it.kcal_100g} ккал / 100 г` : ""}</span>
+        </div>
+        ${
+          it.url
+            ? `<a class="card-title" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(it.name)}</a>`
+            : `<span class="card-title">${escapeHtml(it.name)}</span>`
+        }
+        ${it.description ? `<p class="glovo-desc">${escapeHtml(it.description)}</p>` : ""}
+        <div class="card-prices">
+          <span class="price-now">${fmtPrice(it.price)}</span>
+        </div>
+        ${unitHtml}
+        <div class="card-actions-row">
+          ${
+            it.url
+              ? `<a class="product-link-btn" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">Открыть меню ↗</a>`
+              : ""
+          }
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderPuzata() {
+  const grid = $("#puzataGrid");
+  const countEl = $("#puzataCount");
+  const moreBtn = $("#puzataLoadMoreBtn");
+  const exportBtn = $("#puzataExportJsonBtn");
+  if (!grid || !countEl) return;
+
+  if (!state.puzataData) {
+    countEl.textContent = "Нет данных Пузата Хата";
+    grid.innerHTML = "";
+    moreBtn?.classList.add("hidden");
+    return;
+  }
+
+  const filtered = getFilteredPuzataItems();
+  const slice = filtered.slice(0, state.puzataShown);
+  countEl.textContent =
+    filtered.length > 0
+      ? `Найдено блюд: ${filtered.length} (показано ${slice.length})`
+      : "Блюда не найдены. Ослабьте фильтры.";
+  if (exportBtn) {
+    exportBtn.disabled = filtered.length === 0;
+    exportBtn.textContent = filtered.length > 0 ? `📥 Скачать JSON (${filtered.length})` : "📥 Скачать JSON";
+  }
+  grid.innerHTML = slice.map(renderPuzataCard).join("");
+  if (moreBtn) moreBtn.classList.toggle("hidden", slice.length >= filtered.length);
+}
+
+function exportPuzataJson() {
+  if (!state.puzataData) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = getFilteredPuzataItems();
+  const payload = {
+    exported_at: new Date().toISOString(),
+    source: "puzata_hata",
+    place_name: state.puzataData.place_name || "Пузата Хата",
+    total: rows.length,
+    items: rows,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    type: "application/json;charset=utf-8",
+  });
+  triggerJsonDownload(blob, `puzata_hata_${today}.json`);
+  showToast(`Скачано ${rows.length} блюд Пузата Хата в JSON`);
+}
+
 function bindEvents() {
   // Tabs
   $$(".tab").forEach((tab) => {
@@ -2348,8 +2592,56 @@ function bindEvents() {
       tab.classList.add("active");
       $(`#tab-${tab.dataset.tab}`).classList.add("active");
       if (tab.dataset.tab === "glovo") loadGlovoData(false);
+      if (tab.dataset.tab === "puzata") loadPuzataData(false);
     });
   });
+
+  // Puzata Hata tab controls
+  $("#puzataCatPills")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".quick-filter-chip");
+    if (!btn) return;
+    state.puzataCategory = btn.dataset.pcat || "";
+    if ($("#puzataCategorySelect")) $("#puzataCategorySelect").value = state.puzataCategory;
+    state.puzataShown = state.puzataLimit;
+    renderPuzataCategoryControls();
+    renderPuzata();
+  });
+  $("#puzataCategorySelect")?.addEventListener("change", () => {
+    state.puzataCategory = $("#puzataCategorySelect").value || "";
+    state.puzataShown = state.puzataLimit;
+    renderPuzataCategoryControls();
+    renderPuzata();
+  });
+  $("#puzataLowKcalChip")?.addEventListener("click", () => {
+    state.puzataLowKcal = !state.puzataLowKcal;
+    $("#puzataLowKcalChip").classList.toggle("active", state.puzataLowKcal);
+    state.puzataShown = state.puzataLimit;
+    renderPuzata();
+  });
+  $("#puzataSearch")?.addEventListener("input", () => {
+    clearTimeout(state.puzataSearchTimer);
+    state.puzataSearchTimer = setTimeout(() => {
+      state.puzataShown = state.puzataLimit;
+      renderPuzata();
+    }, 200);
+  });
+  $("#puzataMaxPrice")?.addEventListener("input", () => {
+    clearTimeout(state.puzataSearchTimer);
+    state.puzataSearchTimer = setTimeout(() => {
+      state.puzataShown = state.puzataLimit;
+      renderPuzata();
+    }, 250);
+  });
+  $("#puzataSortSelect")?.addEventListener("change", () => {
+    state.puzataShown = state.puzataLimit;
+    renderPuzata();
+  });
+  $("#puzataLoadMoreBtn")?.addEventListener("click", () => {
+    state.puzataShown += state.puzataLimit;
+    renderPuzata();
+  });
+  $("#puzataSyncBtn")?.addEventListener("click", syncPuzataNow);
+  $("#puzataExportJsonBtn")?.addEventListener("click", exportPuzataJson);
 
   // Glovo tab controls
   renderGlovoSortOptions();
@@ -2660,4 +2952,5 @@ async function detectMode() {
   await loadBudgetCooking();
   renderCart();
   loadGlovoData(false);
+  loadPuzataData(false);
 })();

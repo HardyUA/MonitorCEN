@@ -36,18 +36,21 @@ jobs:
           pip install --quiet -r requirements.txt
           python scripts/export_snapshot.py --pages 30 --staples
           python scripts/parse_glovo.py --subtypes --max-subtypes 30 --max-stores 250 --concurrency 3 --out docs/data/glovo.json || echo "Glovo update skipped"
+          python scripts/parse_puzata_hata.py --out docs/data/puzata_hata.json || echo "Puzata Hata update skipped"
 
       - name: Commit updated snapshot back to main
         run: |
           cp docs/data/snapshot.json /tmp/snapshot.json
           if [ -f docs/data/glovo.json ]; then cp docs/data/glovo.json /tmp/glovo.json; fi
+          if [ -f docs/data/puzata_hata.json ]; then cp docs/data/puzata_hata.json /tmp/puzata_hata.json; fi
           git fetch origin main
           git checkout -B main origin/main
           cp /tmp/snapshot.json docs/data/snapshot.json
           if [ -f /tmp/glovo.json ]; then cp /tmp/glovo.json docs/data/glovo.json; fi
+          if [ -f /tmp/puzata_hata.json ]; then cp /tmp/puzata_hata.json docs/data/puzata_hata.json; fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/data/snapshot.json docs/data/glovo.json
+          git add docs/data/snapshot.json docs/data/glovo.json docs/data/puzata_hata.json
           if ! git diff --staged --quiet; then
             git commit -m "chore: auto-update supermarket prices"
             git push origin HEAD:main || echo "Push skipped (concurrent update)"

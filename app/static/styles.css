@@ -1697,6 +1697,21 @@ h1 {
   background: #9333ea;
 }
 
+.store-pill.puzata {
+  background: #d97706;
+  color: #fff;
+  max-width: 72%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.discount-badge.puzata-kcal-badge {
+  background: rgba(15, 23, 42, 0.88);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
 .glovo-desc {
   margin: 0;
   font-size: 12px;
