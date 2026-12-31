@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, File, Query, Request, UploadFile
@@ -13,6 +15,7 @@ from app.models import (
     StoreId,
     SyncResult,
 )
+from app.parsers.glovo import GlovoParser
 from app.services.diet_matcher import build_budget_cooking
 from app.services.matcher import build_comparison_view, build_query_plan
 
@@ -285,6 +288,55 @@ def get_budget_cooking(request: Request) -> dict:
         promo_only=False, sort="unit_price_asc", limit=15000, offset=0
     )
     return build_budget_cooking(items)
+
+
+_GLOVO_LOCAL_PATH = Path("data/glovo_yizha.json")
+_GLOVO_DOCS_PATH = Path("docs/data/glovo.json")
+
+
+def _load_glovo_cache() -> dict:
+    for p in (_GLOVO_LOCAL_PATH, _GLOVO_DOCS_PATH):
+        if p.exists():
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+    return {
+        "scraped_at": None,
+        "source": "glovo",
+        "total_restaurants": 0,
+        "promo_restaurants": 0,
+        "menus_fetched": 0,
+        "total_items": 0,
+        "promo_items": 0,
+        "restaurants": [],
+        "items": [],
+    }
+
+
+@router.get("/glovo")
+def get_glovo_data() -> dict:
+    return _load_glovo_cache()
+
+
+@router.post("/glovo/sync")
+async def sync_glovo_data(
+    max_stores: int = Query(default=25, ge=0, le=100),
+    subtypes: bool = Query(default=True),
+    all_stores: bool = Query(default=False),
+    all_items: bool = Query(default=False),
+) -> dict:
+    data = await GlovoParser().parse_all(
+        max_stores=max_stores,
+        only_promo_stores=not all_stores,
+        promos_only=not all_items,
+        include_subtypes=subtypes,
+    )
+    _GLOVO_LOCAL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = _GLOVO_LOCAL_PATH.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp_path.replace(_GLOVO_LOCAL_PATH)
+    return data
 
 
 @router.post("/import-html", response_model=SyncResult)

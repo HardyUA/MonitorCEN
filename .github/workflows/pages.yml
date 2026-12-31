@@ -35,16 +35,19 @@ jobs:
         run: |
           pip install --quiet -r requirements.txt
           python scripts/export_snapshot.py --pages 30 --staples
+          python scripts/parse_glovo.py --subtypes --max-stores 35 --out docs/data/glovo.json || echo "Glovo update skipped"
 
       - name: Commit updated snapshot back to main
         run: |
           cp docs/data/snapshot.json /tmp/snapshot.json
+          if [ -f docs/data/glovo.json ]; then cp docs/data/glovo.json /tmp/glovo.json; fi
           git fetch origin main
           git checkout -B main origin/main
           cp /tmp/snapshot.json docs/data/snapshot.json
+          if [ -f /tmp/glovo.json ]; then cp /tmp/glovo.json docs/data/glovo.json; fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/data/snapshot.json
+          git add docs/data/snapshot.json docs/data/glovo.json
           if ! git diff --staged --quiet; then
             git commit -m "chore: auto-update supermarket prices"
             git push origin HEAD:main || echo "Push skipped (concurrent update)"

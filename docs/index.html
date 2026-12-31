@@ -39,6 +39,7 @@
       <button class="tab active" data-tab="discounts">Лента акций и скидок</button>
       <button class="tab" data-tab="compare">Сравнение цен за 1 кг / 1 л / 1 шт</button>
       <button class="tab" data-tab="budget">🍲 Бюджетна кухня</button>
+      <button class="tab" data-tab="glovo">🛵 Glovo Їжа</button>
       <button class="tab" data-tab="cart">🛒 Список покупок <span id="cartBadge" class="tab-badge">0</span></button>
     </nav>
 
@@ -315,7 +316,80 @@
       <div id="budgetRecipesGrid" class="recipe-grid"></div>
     </section>
 
-    <!-- TAB 4: SHOPPING LIST -->
+    <!-- TAB 4: GLOVO FOOD DELIVERY -->
+    <section id="tab-glovo" class="tab-panel">
+      <div class="glovo-header">
+        <div>
+          <h2>🛵 Glovo — Київ (Правий берег)</h2>
+          <p id="glovoMeta" class="subtitle">Загрузка данных...</p>
+        </div>
+        <div class="glovo-header-actions">
+          <button type="button" id="glovoSyncBtn" class="btn btn-primary btn-sm">🔄 Обновить Glovo</button>
+          <button type="button" id="glovoExportJsonBtn" class="btn btn-secondary btn-sm">📥 Скачать JSON</button>
+        </div>
+      </div>
+
+      <div class="quick-nav-bar">
+        <div class="glovo-view-pills" id="glovoViewBar">
+          <button type="button" class="quick-filter-chip active" data-gview="dishes">🔥 Акционные блюда</button>
+          <button type="button" class="quick-filter-chip" data-gview="restaurants">🏪 Заведения</button>
+        </div>
+        <button type="button" id="glovoFreeDeliveryChip" class="quick-filter-chip">🆓 Бесплатная доставка</button>
+        <button type="button" id="glovoNoPrimeOnlyChip" class="quick-filter-chip">🏷️ Без Prime</button>
+        <button type="button" id="glovoHotChip" class="quick-filter-chip">🔥 Скидки 30%+</button>
+      </div>
+
+      <div class="filters-bar">
+        <input
+          id="glovoSearch"
+          type="search"
+          class="input search-input"
+          placeholder="Поиск блюда, описания, заведения или кухни..."
+        />
+
+        <select id="glovoCuisineSelect" class="select">
+          <option value="">Все кухни</option>
+        </select>
+
+        <select id="glovoStoreSelect" class="select">
+          <option value="">Все заведения</option>
+        </select>
+
+        <input
+          id="glovoMaxPrice"
+          type="number"
+          min="1"
+          step="10"
+          class="input max-price-input"
+          placeholder="До ₴"
+          title="Максимальная цена блюда"
+        />
+
+        <select id="glovoMinDiscount" class="select" title="Минимальная скидка">
+          <option value="0">Любая скидка</option>
+          <option value="15">От -15%</option>
+          <option value="20">От -20%</option>
+          <option value="25">От -25%</option>
+          <option value="30">От -30%</option>
+          <option value="40">От -40%</option>
+          <option value="50">От -50%</option>
+        </select>
+
+        <select id="glovoSortSelect" class="select"></select>
+      </div>
+
+      <div class="results-meta">
+        <span id="glovoCount">Загрузка...</span>
+      </div>
+
+      <div id="glovoGrid" class="product-grid"></div>
+
+      <div class="pagination-wrap">
+        <button id="glovoLoadMoreBtn" class="btn btn-secondary hidden">Показать ещё</button>
+      </div>
+    </section>
+
+    <!-- TAB 5: SHOPPING LIST -->
     <section id="tab-cart" class="tab-panel">
       <div class="cart-header-box">
         <div id="cartSummary" class="cart-summary">Список покупок пуст. Нажимайте «+ В список» на нужных товарах.</div>

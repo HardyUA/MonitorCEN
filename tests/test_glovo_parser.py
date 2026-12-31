@@ -134,3 +134,15 @@ def test_extract_subtype_urls():
         "https://glovoapp.com/uk/ua/kyiv-right-bank/categories/yizha_1?type=burgeri_34789",
         "https://glovoapp.com/uk/ua/kyiv-right-bank/categories/yizha_1?type=pitsa_34701",
     ]
+
+
+def test_api_glovo_endpoint():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    client = TestClient(app)
+    resp = client.get("/api/glovo")
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert "restaurants" in payload
+    assert "items" in payload
