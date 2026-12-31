@@ -1,0 +1,400 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from datetime import datetime, timezone
+from typing import Any, Iterator, Optional
+from urllib.parse import urljoin, urlparse
+
+import httpx
+
+BASE_URL = "https://glovoapp.com"
+DEFAULT_CATEGORY_URL = "https://glovoapp.com/uk/ua/kyiv-right-bank/categories/yizha_1"
+
+DEFAULT_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept-Language": "uk-UA,uk;q=0.9,en-US;q=0.8,en;q=0.7",
+}
+
+_FLIGHT_CHUNK_RE = re.compile(r'self\.__next_f\.push\(\[1,"((?:\\.|[^"\\])*)"\]\)')
+_SUBTYPE_HREF_RE = re.compile(r'href="([^"]*\?type=[^"&]+)"')
+
+
+def extract_next_flight_text(html: str) -> str:
+    """Decode and concatenate Next.js RSC flight chunks embedded in HTML."""
+    chunks = _FLIGHT_CHUNK_RE.findall(html)
+    out: list[str] = []
+    for chunk in chunks:
+        try:
+            out.append(json.loads(f'"{chunk}"'))
+        except Exception:
+            continue
+    return "".join(out)
+
+
+def _find_enclosing_object_start(text: str, pos: int, max_lookback: int = 6000) -> Optional[int]:
+    """Walk backward from pos to find the opening '{' of the enclosing JSON object."""
+    limit = max(0, pos - max_lookback)
+    depth = 0
+    in_string = False
+    i = pos - 1
+    while i >= limit:
+        ch = text[i]
+        if ch == '"':
+            # Count consecutive preceding backslashes to distinguish escaped quote
+            bs = 0
+            j = i - 1
+            while j >= limit and text[j] == "\\":
+                bs += 1
+                j -= 1
+            if bs % 2 == 0:
+                in_string = not in_string
+        elif not in_string:
+            if ch == "}":
+                depth += 1
+            elif ch == "{":
+                if depth == 0:
+                    return i
+                depth -= 1
+        i -= 1
+    return None
+
+
+def _iter_enclosing_json_objects(
+    text: str, marker: str, max_lookback: int = 6000
+) -> Iterator[dict[str, Any]]:
+    decoder = json.JSONDecoder()
+    seen_starts: set[int] = set()
+    idx = 0
+    while True:
+        pos = text.find(marker, idx)
+        if pos == -1:
+            break
+        idx = pos + len(marker)
+        start = _find_enclosing_object_start(text, pos, max_lookback=max_lookback)
+        if start is None or start in seen_starts:
+            continue
+        seen_starts.add(start)
+        try:
+            obj, _ = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            yield obj
+
+
+def _city_prefix_from_url(category_url: str) -> str:
+    parsed = urlparse(category_url)
+    parts = [p for p in parsed.path.split("/") if p]
+    if "categories" in parts:
+        cidx = parts.index("categories")
+        return "/" + "/".join(parts[:cidx])
+    return "/uk/ua/kyiv-right-bank"
+
+
+def extract_subtype_urls(html: str, category_url: str = DEFAULT_CATEGORY_URL) -> list[str]:
+    """Extract unique cuisine subtype filter URLs (?type=...) for the same category."""
+    parsed_cat = urlparse(category_url)
+    base_path = parsed_cat.path.rstrip("/")
+    seen: set[str] = set()
+    urls: list[str] = []
+    for raw_href in _SUBTYPE_HREF_RE.findall(html):
+        href = raw_href.replace("&amp;", "&")
+        full = urljoin(BASE_URL, href)
+        p = urlparse(full)
+        if p.path.rstrip("/") != base_path:
+            continue
+        if full not in seen:
+            seen.add(full)
+            urls.append(full)
+    return urls
+
+
+def parse_restaurants_from_html(
+    html: str, category_url: str = DEFAULT_CATEGORY_URL
+) -> list[dict[str, Any]]:
+    """Extract restaurant cards from a Glovo category page HTML."""
+    flight = extract_next_flight_text(html)
+    if not flight:
+        return []
+
+    city_prefix = _city_prefix_from_url(category_url)
+    seen_slugs: set[str] = set()
+    restaurants: list[dict[str, Any]] = []
+
+    for obj in _iter_enclosing_json_objects(flight, '"slug":"'):
+        slug = obj.get("slug")
+        title = obj.get("title") or obj.get("name")
+        if not slug or not title:
+            continue
+        if "deliveryFee" not in obj and "eta" not in obj:
+            continue
+        if slug in seen_slugs:
+            continue
+        seen_slugs.add(slug)
+
+        ratings = obj.get("ratings") or {}
+        delivery = obj.get("deliveryFee") or {}
+        raw_promos = obj.get("promotions") or []
+        promos: list[dict[str, Any]] = []
+        for p in raw_promos:
+            if not isinstance(p, dict):
+                continue
+            promos.append(
+                {
+                    "type": p.get("type"),
+                    "benefit": p.get("benefit"),
+                    "description": p.get("description"),
+                    "is_prime": bool(p.get("isPrime", False)),
+                }
+            )
+
+        restaurants.append(
+            {
+                "id": str(obj.get("id", "")),
+                "slug": str(slug),
+                "name": str(title).strip(),
+                "url": f"{BASE_URL}{city_prefix}/stores/{slug}",
+                "cuisine": obj.get("tag"),
+                "rating": ratings.get("score"),
+                "votes": ratings.get("votes"),
+                "eta": obj.get("eta"),
+                "delivery_fee": delivery.get("effectiveFee"),
+                "base_delivery_fee": delivery.get("baseFee"),
+                "free_delivery": bool(delivery.get("isFreeDeliveryFee", False)),
+                "in_store_prices": bool(obj.get("inStorePrices", False)),
+                "promotions": promos,
+                "has_promo": bool(promos),
+            }
+        )
+
+    return restaurants
+
+
+def _pick_best_promo(promos: list[dict[str, Any]], base_price: float) -> Optional[dict[str, Any]]:
+    if not promos:
+        return None
+
+    def _sort_key(p: dict[str, Any]) -> tuple[float, float]:
+        p_price = p.get("price")
+        p_pct = p.get("percentage") or 0
+        eff = float(p_price) if isinstance(p_price, (int, float)) else base_price
+        return (-float(p_pct), eff)
+
+    return sorted(promos, key=_sort_key)[0]
+
+
+def parse_menu_from_html(
+    html: str,
+    store_meta: Optional[dict[str, Any]] = None,
+    promos_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Extract menu items (and regular vs Prime promotions) from a Glovo store page HTML."""
+    flight = extract_next_flight_text(html)
+    if not flight:
+        return []
+
+    meta = store_meta or {}
+    seen_keys: set[str] = set()
+    items: list[dict[str, Any]] = []
+
+    for obj in _iter_enclosing_json_objects(flight, '"storeProductId":"'):
+        name = obj.get("name")
+        price_raw = obj.get("price")
+        if not name or not isinstance(price_raw, (int, float)):
+            continue
+        spid = str(obj.get("storeProductId") or "")
+        dedup_key = spid if spid else f"{name}:{price_raw}"
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+
+        base_price = round(float(price_raw), 2)
+        raw_promos = [p for p in (obj.get("promotions") or []) if isinstance(p, dict)]
+        is_promo = bool(raw_promos)
+        if promos_only and not is_promo:
+            continue
+
+        regular_promos = [p for p in raw_promos if not p.get("isPrime")]
+        prime_promos = [p for p in raw_promos if p.get("isPrime")]
+
+        best_reg = _pick_best_promo(regular_promos, base_price)
+        best_prime = _pick_best_promo(prime_promos, base_price)
+
+        effective_price = base_price
+        old_price: Optional[float] = None
+        discount_pct: Optional[int] = None
+        promo_label: Optional[str] = None
+        promo_type: Optional[str] = None
+
+        if best_reg is not None:
+            promo_label = best_reg.get("title")
+            promo_type = best_reg.get("type")
+            if isinstance(best_reg.get("price"), (int, float)):
+                cand = round(float(best_reg["price"]), 2)
+                if cand < base_price:
+                    effective_price = cand
+                    old_price = base_price
+            if isinstance(best_reg.get("percentage"), (int, float)):
+                discount_pct = int(round(float(best_reg["percentage"])))
+
+        entry: dict[str, Any] = {
+            "id": str(obj.get("id") or spid),
+            "name": str(name).strip(),
+        }
+        desc = (obj.get("description") or "").strip()
+        if desc:
+            entry["description"] = desc
+
+        entry["price"] = effective_price
+        if old_price is not None:
+            entry["old_price"] = old_price
+        if discount_pct is not None:
+            entry["discount_pct"] = discount_pct
+        if promo_label:
+            entry["promo_label"] = str(promo_label)
+        if promo_type:
+            entry["promo_type"] = str(promo_type)
+
+        if best_prime is not None:
+            if isinstance(best_prime.get("price"), (int, float)):
+                entry["prime_price"] = round(float(best_prime["price"]), 2)
+            if isinstance(best_prime.get("percentage"), (int, float)):
+                entry["prime_discount_pct"] = int(round(float(best_prime["percentage"])))
+
+        entry["is_promo"] = is_promo
+        if meta.get("slug"):
+            entry["store_slug"] = meta["slug"]
+        if meta.get("name"):
+            entry["store_name"] = meta["name"]
+        if meta.get("url"):
+            entry["store_url"] = meta["url"]
+        if meta.get("cuisine"):
+            entry["cuisine"] = meta["cuisine"]
+
+        items.append(entry)
+
+    return items
+
+
+class GlovoParser:
+    def __init__(self, timeout: float = 20.0) -> None:
+        self.timeout = timeout
+
+    async def fetch_restaurants(
+        self,
+        category_url: str = DEFAULT_CATEGORY_URL,
+        include_subtypes: bool = False,
+        max_subtypes: int = 8,
+    ) -> list[dict[str, Any]]:
+        async with httpx.AsyncClient(
+            headers=DEFAULT_HEADERS, follow_redirects=True, timeout=self.timeout
+        ) as client:
+            resp = await client.get(category_url)
+            resp.raise_for_status()
+            html = resp.text
+
+            by_slug: dict[str, dict[str, Any]] = {}
+            for r in parse_restaurants_from_html(html, category_url=category_url):
+                by_slug.setdefault(r["slug"], r)
+
+            if include_subtypes and max_subtypes > 0:
+                subtype_urls = extract_subtype_urls(html, category_url=category_url)[:max_subtypes]
+                for sub_url in subtype_urls:
+                    try:
+                        sub_resp = await client.get(sub_url)
+                        sub_resp.raise_for_status()
+                        for r in parse_restaurants_from_html(
+                            sub_resp.text, category_url=category_url
+                        ):
+                            by_slug.setdefault(r["slug"], r)
+                    except httpx.HTTPError:
+                        continue
+
+            return list(by_slug.values())
+
+    async def fetch_store_menu(
+        self, store: dict[str, Any], promos_only: bool = False
+    ) -> list[dict[str, Any]]:
+        async with httpx.AsyncClient(
+            headers=DEFAULT_HEADERS, follow_redirects=True, timeout=self.timeout
+        ) as client:
+            resp = await client.get(store["url"])
+            resp.raise_for_status()
+            return parse_menu_from_html(resp.text, store_meta=store, promos_only=promos_only)
+
+    async def parse_all(
+        self,
+        category_url: str = DEFAULT_CATEGORY_URL,
+        max_stores: int = 20,
+        only_promo_stores: bool = True,
+        promos_only: bool = True,
+        include_subtypes: bool = False,
+        max_subtypes: int = 8,
+        concurrency: int = 5,
+    ) -> dict[str, Any]:
+        restaurants = await self.fetch_restaurants(
+            category_url=category_url,
+            include_subtypes=include_subtypes,
+            max_subtypes=max_subtypes,
+        )
+        promo_restaurants = [r for r in restaurants if r.get("has_promo")]
+
+        targets = promo_restaurants if only_promo_stores else restaurants
+        if max_stores <= 0:
+            targets = []
+        else:
+            targets = targets[:max_stores]
+
+        items: list[dict[str, Any]] = []
+        errors: list[dict[str, str]] = []
+        menus_fetched = 0
+
+        if targets:
+            sem = asyncio.Semaphore(max(1, concurrency))
+            async with httpx.AsyncClient(
+                headers=DEFAULT_HEADERS, follow_redirects=True, timeout=self.timeout
+            ) as client:
+
+                async def _fetch_one(store: dict[str, Any]) -> None:
+                    nonlocal menus_fetched
+                    async with sem:
+                        try:
+                            resp = await client.get(store["url"])
+                            resp.raise_for_status()
+                            menu_items = parse_menu_from_html(
+                                resp.text, store_meta=store, promos_only=promos_only
+                            )
+                            items.extend(menu_items)
+                            menus_fetched += 1
+                        except Exception as exc:
+                            errors.append({"store": store["slug"], "error": str(exc)})
+
+                await asyncio.gather(*(_fetch_one(s) for s in targets))
+
+        items.sort(
+            key=lambda x: (
+                -(x.get("discount_pct") or x.get("prime_discount_pct") or 0),
+                x.get("price") or 0.0,
+            )
+        )
+        promo_items_count = sum(1 for x in items if x.get("is_promo"))
+
+        return {
+            "scraped_at": datetime.now(timezone.utc).isoformat(),
+            "source": "glovo",
+            "category_url": category_url,
+            "total_restaurants": len(restaurants),
+            "promo_restaurants": len(promo_restaurants),
+            "menus_fetched": menus_fetched,
+            "errors": errors,
+            "total_items": len(items),
+            "promo_items": promo_items_count,
+            "restaurants": restaurants,
+            "items": items,
+        }
