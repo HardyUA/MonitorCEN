@@ -250,6 +250,9 @@ def parse_menu_from_html(
         desc = (obj.get("description") or "").strip()
         if desc:
             entry["description"] = desc
+        img = obj.get("imageUrl")
+        if isinstance(img, str) and img.startswith("http"):
+            entry["image_url"] = img
 
         entry["price"] = effective_price
         if old_price is not None:
@@ -331,7 +334,7 @@ class GlovoParser:
     async def parse_all(
         self,
         category_url: str = DEFAULT_CATEGORY_URL,
-        max_stores: int = 20,
+        max_stores: int = 50,
         only_promo_stores: bool = True,
         promos_only: bool = True,
         include_subtypes: bool = False,

@@ -1930,8 +1930,27 @@ function renderGlovoSortOptions() {
   if (opts.some(([v]) => v === prev)) sel.value = prev;
 }
 
+function getGlovoDishCounts() {
+  const counts = new Map();
+  for (const it of (state.glovoData && state.glovoData.items) || []) {
+    if (!it.store_slug) continue;
+    counts.set(it.store_slug, (counts.get(it.store_slug) || 0) + 1);
+  }
+  return counts;
+}
+
+function getRestaurantMaxDiscount(r) {
+  let maxPct = 0;
+  for (const p of r.promotions || []) {
+    const m = String(p.benefit || "").match(/(\d+)\s*%/);
+    if (m) maxPct = Math.max(maxPct, parseInt(m[1], 10));
+  }
+  return maxPct;
+}
+
 function populateGlovoSelects() {
   const restaurants = (state.glovoData && state.glovoData.restaurants) || [];
+  const dishCounts = getGlovoDishCounts();
   const cuisineSel = $("#glovoCuisineSelect");
   const storeSel = $("#glovoStoreSelect");
   if (cuisineSel) {
@@ -1946,13 +1965,22 @@ function populateGlovoSelects() {
   }
   if (storeSel) {
     const prev = storeSel.value;
-    const sorted = [...restaurants].sort((a, b) => (a.name || "").localeCompare(b.name || "", "uk"));
+    const withDishes = restaurants
+      .filter((r) => (dishCounts.get(r.slug) || 0) > 0)
+      .sort(
+        (a, b) =>
+          (dishCounts.get(b.slug) || 0) - (dishCounts.get(a.slug) || 0) ||
+          (a.name || "").localeCompare(b.name || "", "uk")
+      );
     storeSel.innerHTML =
-      `<option value="">Все заведения (${sorted.length})</option>` +
-      sorted
-        .map((r) => `<option value="${escapeHtml(r.slug)}">${escapeHtml(r.name)}${r.has_promo ? " 🔥" : ""}</option>`)
+      `<option value="">Все заведения с меню (${withDishes.length})</option>` +
+      withDishes
+        .map(
+          (r) =>
+            `<option value="${escapeHtml(r.slug)}">${escapeHtml(r.name)} (${dishCounts.get(r.slug)})</option>`
+        )
         .join("");
-    if (sorted.some((r) => r.slug === prev)) storeSel.value = prev;
+    if (withDishes.some((r) => r.slug === prev)) storeSel.value = prev;
   }
 }
 
@@ -2096,7 +2124,7 @@ function getFilteredGlovoRestaurants() {
   const filtered = restaurants.filter((r) => {
     if (cuisine && (r.cuisine || "") !== cuisine) return false;
     if (state.glovoFreeDelivery && !r.free_delivery) return false;
-    if (state.glovoHotOnly && !r.has_promo) return false;
+    if (state.glovoHotOnly && getRestaurantMaxDiscount(r) < 30) return false;
     if (q) {
       const promoText = (r.promotions || []).map((p) => `${p.benefit || ""} ${p.description || ""}`).join(" ");
       const hay = `${r.name || ""} ${r.cuisine || ""} ${promoText}`.toLowerCase();
@@ -2128,7 +2156,7 @@ function renderGlovoDishCard(it, storeMap) {
   const badgeHtml = disc
     ? `<span class="discount-badge">${escapeHtml(disc)}</span>`
     : it.prime_discount_pct
-      ? `<span class="glovo-prime-pill">Prime -${it.prime_discount_pct}%</span>`
+      ? `<span class="discount-badge glovo-prime-badge">Prime -${it.prime_discount_pct}%</span>`
       : "";
   const oldHtml = it.old_price ? `<span class="price-old">${fmtPrice(it.old_price)}</span>` : "";
   const primeHtml =
@@ -2142,36 +2170,51 @@ function renderGlovoDishCard(it, storeMap) {
   if (st?.eta) storeMetaParts.push(`🕒 ${escapeHtml(st.eta)}`);
   if (st?.delivery_fee) storeMetaParts.push(`🛵 ${escapeHtml(st.delivery_fee)}`);
 
+  const imgInner = it.image_url
+    ? `<img src="${escapeHtml(it.image_url)}" alt="${escapeHtml(it.name)}" loading="lazy" />`
+    : `<div class="glovo-no-img">🍽️ ${escapeHtml(it.cuisine || "Glovo")}</div>`;
+  const imgHtml = it.store_url
+    ? `<a class="card-media-link" href="${escapeHtml(it.store_url)}" target="_blank" rel="noopener noreferrer">${imgInner}</a>`
+    : imgInner;
+
   return `
     <article class="product-card">
-      <div class="card-top">
-        <span class="store-badge glovo">${escapeHtml(it.store_name || it.store_slug || "Glovo")}</span>
+      <div class="card-media glovo-media">
+        <span class="store-pill glovo">${escapeHtml(it.store_name || it.store_slug || "Glovo")}</span>
         ${badgeHtml}
+        ${imgHtml}
       </div>
-      <div class="card-meta">
-        <span>${escapeHtml(it.cuisine || "Їжа")}</span>
-        <span>${st?.free_delivery ? "🆓 Безкоштовна" : ""}</span>
-      </div>
-      <h3 class="product-title">${escapeHtml(it.name)}</h3>
-      ${it.description ? `<p class="glovo-desc">${escapeHtml(it.description)}</p>` : ""}
-      <div class="price-row">
-        <span class="price-now">${fmtPrice(it.price)}</span>
-        ${oldHtml}
-      </div>
-      ${primeHtml ? `<div>${primeHtml}</div>` : ""}
-      ${storeMetaParts.length ? `<div class="glovo-store-card-meta">${storeMetaParts.join(" • ")}</div>` : ""}
-      <div class="card-actions-row">
+      <div class="card-body">
+        <div class="card-cat">
+          <span>${escapeHtml(it.cuisine || "Їжа")}</span>
+          <span>${st?.free_delivery ? "🆓 Безкоштовна" : ""}</span>
+        </div>
         ${
           it.store_url
-            ? `<a class="btn-store-link" href="${escapeHtml(it.store_url)}" target="_blank" rel="noopener noreferrer">В Glovo ↗</a>`
-            : ""
+            ? `<a class="card-title" href="${escapeHtml(it.store_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(it.name)}</a>`
+            : `<span class="card-title">${escapeHtml(it.name)}</span>`
         }
+        ${it.description ? `<p class="glovo-desc">${escapeHtml(it.description)}</p>` : ""}
+        <div class="card-prices">
+          <span class="price-now">${fmtPrice(it.price)}</span>
+          ${oldHtml}
+        </div>
+        ${primeHtml ? `<div>${primeHtml}</div>` : ""}
+        ${storeMetaParts.length ? `<div class="glovo-store-card-meta">${storeMetaParts.join(" • ")}</div>` : ""}
+        <div class="card-actions-row">
+          ${
+            it.store_url
+              ? `<a class="product-link-btn" href="${escapeHtml(it.store_url)}" target="_blank" rel="noopener noreferrer">В Glovo ↗</a>`
+              : ""
+          }
+        </div>
       </div>
     </article>
   `;
 }
 
-function renderGlovoRestaurantCard(r) {
+function renderGlovoRestaurantCard(r, dishCounts) {
+  const dishCount = (dishCounts && dishCounts.get(r.slug)) || 0;
   const promosHtml = (r.promotions || [])
     .map(
       (p) =>
@@ -2182,28 +2225,30 @@ function renderGlovoRestaurantCard(r) {
     .join("");
   return `
     <article class="product-card">
-      <div class="card-top">
-        <span class="store-badge glovo">Glovo</span>
-        ${r.rating ? `<span class="discount-badge">⭐ ${escapeHtml(r.rating)}</span>` : ""}
-      </div>
-      <div class="card-meta">
-        <span>${escapeHtml(r.cuisine || "Заклад")}</span>
-        <span>${escapeHtml(r.votes || "")}</span>
-      </div>
-      <h3 class="product-title">${escapeHtml(r.name)}</h3>
-      <div class="glovo-store-card-meta">
-        ${r.eta ? `<span>🕒 ${escapeHtml(r.eta)}</span>` : ""}
-        ${r.delivery_fee ? `<span>🛵 ${escapeHtml(r.delivery_fee)}</span>` : ""}
-        ${r.in_store_prices ? `<span>🏪 Ціни як у закладі</span>` : ""}
-      </div>
-      ${promosHtml ? `<div class="glovo-promo-tags">${promosHtml}</div>` : ""}
-      <div class="card-actions-row">
-        <a class="btn-store-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">Открыть ↗</a>
-        ${
-          r.has_promo
-            ? `<button type="button" class="btn-cart glovo-open-menu-btn" data-slug="${escapeHtml(r.slug)}">Скидки меню</button>`
-            : ""
-        }
+      <div class="card-body">
+        <div class="glovo-card-head">
+          <span class="store-pill glovo static-pill">Glovo</span>
+          ${r.rating ? `<span class="glovo-rating-pill">⭐ ${escapeHtml(r.rating)}</span>` : ""}
+        </div>
+        <div class="card-cat">
+          <span>${escapeHtml(r.cuisine || "Заклад")}</span>
+          <span>${escapeHtml(r.votes || "")}</span>
+        </div>
+        <a class="card-title" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(r.name)}</a>
+        <div class="glovo-store-card-meta">
+          ${r.eta ? `<span>🕒 ${escapeHtml(r.eta)}</span>` : ""}
+          ${r.delivery_fee ? `<span>🛵 ${escapeHtml(r.delivery_fee)}</span>` : ""}
+          ${r.in_store_prices ? `<span>🏪 Ціни як у закладі</span>` : ""}
+        </div>
+        ${promosHtml ? `<div class="glovo-promo-tags">${promosHtml}</div>` : ""}
+        <div class="card-actions-row">
+          <a class="product-link-btn" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">В Glovo ↗</a>
+          ${
+            dishCount > 0
+              ? `<button type="button" class="add-cart-btn glovo-open-menu-btn" data-slug="${escapeHtml(r.slug)}">Скидки меню (${dishCount})</button>`
+              : ""
+          }
+        </div>
       </div>
     </article>
   `;
@@ -2248,6 +2293,7 @@ function renderGlovo() {
     if (moreBtn) moreBtn.classList.toggle("hidden", slice.length >= filtered.length);
   } else {
     const filtered = getFilteredGlovoRestaurants();
+    const dishCounts = getGlovoDishCounts();
     const slice = filtered.slice(0, state.glovoShown);
     countEl.textContent =
       filtered.length > 0
@@ -2257,7 +2303,7 @@ function renderGlovo() {
       exportBtn.disabled = filtered.length === 0;
       exportBtn.textContent = filtered.length > 0 ? `📥 Скачать JSON (${filtered.length})` : "📥 Скачать JSON";
     }
-    grid.innerHTML = slice.map(renderGlovoRestaurantCard).join("");
+    grid.innerHTML = slice.map((r) => renderGlovoRestaurantCard(r, dishCounts)).join("");
     if (moreBtn) moreBtn.classList.toggle("hidden", slice.length >= filtered.length);
   }
 }
@@ -2294,6 +2340,7 @@ function bindEvents() {
   });
 
   // Glovo tab controls
+  renderGlovoSortOptions();
   $$("#glovoViewBar .quick-filter-chip").forEach((btn) => {
     btn.addEventListener("click", () => {
       $$("#glovoViewBar .quick-filter-chip").forEach((b) => b.classList.remove("active"));

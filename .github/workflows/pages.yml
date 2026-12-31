@@ -35,7 +35,7 @@ jobs:
         run: |
           pip install --quiet -r requirements.txt
           python scripts/export_snapshot.py --pages 30 --staples
-          python scripts/parse_glovo.py --subtypes --max-stores 35 --out docs/data/glovo.json || echo "Glovo update skipped"
+          python scripts/parse_glovo.py --subtypes --max-stores 60 --out docs/data/glovo.json || echo "Glovo update skipped"
 
       - name: Commit updated snapshot back to main
         run: |

@@ -1626,6 +1626,11 @@ h1 {
   margin-bottom: 14px;
 }
 
+.glovo-header > div:first-child {
+  flex: 1;
+  min-width: 240px;
+}
+
 .glovo-header h2 {
   margin: 0 0 4px;
   font-size: 20px;
@@ -1643,9 +1648,53 @@ h1 {
   flex-wrap: wrap;
 }
 
-.store-badge.glovo {
+.store-pill.glovo {
   background: #ffc244;
   color: #111827;
+  max-width: 72%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.store-pill.glovo.static-pill {
+  position: static;
+  max-width: none;
+}
+
+.glovo-media img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+}
+
+.glovo-no-img {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.glovo-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.glovo-rating-pill {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.discount-badge.glovo-prime-badge {
+  background: #9333ea;
 }
 
 .glovo-desc {

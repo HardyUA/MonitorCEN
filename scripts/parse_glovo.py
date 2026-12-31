@@ -22,7 +22,7 @@ def main() -> None:
     parser.add_argument(
         "--max-stores",
         type=int,
-        default=20,
+        default=50,
         help="Max store menus to fetch (0 = restaurants only)",
     )
     parser.add_argument(
