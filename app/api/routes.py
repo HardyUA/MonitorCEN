@@ -321,7 +321,7 @@ def get_glovo_data() -> dict:
 
 @router.post("/glovo/sync")
 async def sync_glovo_data(
-    max_stores: int = Query(default=25, ge=0, le=100),
+    max_stores: int = Query(default=250, ge=0, le=500),
     subtypes: bool = Query(default=True),
     all_stores: bool = Query(default=False),
     all_items: bool = Query(default=False),

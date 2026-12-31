@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Iterator, Optional
 from urllib.parse import urljoin, urlparse
 
@@ -11,6 +12,17 @@ import httpx
 
 BASE_URL = "https://glovoapp.com"
 DEFAULT_CATEGORY_URL = "https://glovoapp.com/uk/ua/kyiv-right-bank/categories/yizha_1"
+EXTRA_STORES_PATH = Path(__file__).resolve().parent.parent / "data" / "glovo_extra_stores.json"
+
+
+def load_extra_stores(path: Path = EXTRA_STORES_PATH) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return [x for x in data if isinstance(x, dict) and x.get("slug") and x.get("url")]
+    except Exception:
+        return []
 
 DEFAULT_HEADERS = {
     "User-Agent": (
@@ -279,6 +291,8 @@ def parse_menu_from_html(
             entry["store_url"] = meta["url"]
         if meta.get("cuisine"):
             entry["cuisine"] = meta["cuisine"]
+        if meta.get("cuisines"):
+            entry["cuisines"] = list(meta["cuisines"])
 
         items.append(entry)
 
@@ -293,8 +307,23 @@ class GlovoParser:
         self,
         category_url: str = DEFAULT_CATEGORY_URL,
         include_subtypes: bool = False,
-        max_subtypes: int = 8,
+        max_subtypes: int = 30,
+        concurrency: int = 3,
     ) -> list[dict[str, Any]]:
+        def _merge_store(by_slug: dict[str, dict[str, Any]], r: dict[str, Any]) -> None:
+            slug = r["slug"]
+            c_tag = r.get("cuisine")
+            if slug not in by_slug:
+                r["cuisines"] = [c_tag] if c_tag else []
+                by_slug[slug] = r
+                return
+            existing = by_slug[slug]
+            if c_tag and c_tag not in existing.setdefault("cuisines", []):
+                existing["cuisines"].append(c_tag)
+            if r.get("has_promo") and not existing.get("has_promo"):
+                existing["has_promo"] = True
+                existing["promotions"] = r.get("promotions") or []
+
         async with httpx.AsyncClient(
             headers=DEFAULT_HEADERS, follow_redirects=True, timeout=self.timeout
         ) as client:
@@ -304,20 +333,50 @@ class GlovoParser:
 
             by_slug: dict[str, dict[str, Any]] = {}
             for r in parse_restaurants_from_html(html, category_url=category_url):
-                by_slug.setdefault(r["slug"], r)
+                _merge_store(by_slug, r)
 
             if include_subtypes and max_subtypes > 0:
                 subtype_urls = extract_subtype_urls(html, category_url=category_url)[:max_subtypes]
-                for sub_url in subtype_urls:
-                    try:
-                        sub_resp = await client.get(sub_url)
-                        sub_resp.raise_for_status()
-                        for r in parse_restaurants_from_html(
-                            sub_resp.text, category_url=category_url
-                        ):
-                            by_slug.setdefault(r["slug"], r)
-                    except httpx.HTTPError:
-                        continue
+                sem = asyncio.Semaphore(max(1, concurrency))
+
+                async def _fetch_sub(sub_url: str) -> list[dict[str, Any]]:
+                    async with sem:
+                        try:
+                            sub_resp = await client.get(sub_url)
+                            sub_resp.raise_for_status()
+                            return parse_restaurants_from_html(
+                                sub_resp.text, category_url=category_url
+                            )
+                        except httpx.HTTPError:
+                            return []
+
+                batches = await asyncio.gather(*(_fetch_sub(u) for u in subtype_urls))
+                for batch in batches:
+                    for r in batch:
+                        _merge_store(by_slug, r)
+
+            for extra in load_extra_stores():
+                slug = str(extra["slug"])
+                c_tag = extra.get("cuisine")
+                if slug not in by_slug:
+                    by_slug[slug] = {
+                        "id": str(extra.get("id", slug)),
+                        "slug": slug,
+                        "name": str(extra.get("name") or slug),
+                        "url": str(extra["url"]),
+                        "cuisine": c_tag,
+                        "cuisines": [c_tag] if c_tag else [],
+                        "rating": extra.get("rating"),
+                        "votes": extra.get("votes"),
+                        "eta": extra.get("eta"),
+                        "delivery_fee": extra.get("delivery_fee"),
+                        "base_delivery_fee": extra.get("base_delivery_fee"),
+                        "free_delivery": bool(extra.get("free_delivery", False)),
+                        "in_store_prices": bool(extra.get("in_store_prices", False)),
+                        "promotions": extra.get("promotions") or [],
+                        "has_promo": True,
+                        "_is_extra": True,
+                    }
 
             return list(by_slug.values())
 
@@ -334,17 +393,18 @@ class GlovoParser:
     async def parse_all(
         self,
         category_url: str = DEFAULT_CATEGORY_URL,
-        max_stores: int = 50,
+        max_stores: int = 250,
         only_promo_stores: bool = True,
         promos_only: bool = True,
         include_subtypes: bool = False,
-        max_subtypes: int = 8,
-        concurrency: int = 5,
+        max_subtypes: int = 30,
+        concurrency: int = 3,
     ) -> dict[str, Any]:
         restaurants = await self.fetch_restaurants(
             category_url=category_url,
             include_subtypes=include_subtypes,
             max_subtypes=max_subtypes,
+            concurrency=concurrency,
         )
         promo_restaurants = [r for r in restaurants if r.get("has_promo")]
 
@@ -366,19 +426,49 @@ class GlovoParser:
 
                 async def _fetch_one(store: dict[str, Any]) -> None:
                     nonlocal menus_fetched
+                    max_attempts = 3 if store.get("_is_extra") else 2
                     async with sem:
                         try:
-                            resp = await client.get(store["url"])
-                            resp.raise_for_status()
+                            html = ""
+                            for attempt in range(max_attempts):
+                                resp = await client.get(store["url"])
+                                resp.raise_for_status()
+                                html = resp.text
+                                if "storeProductId" in html:
+                                    break
+                                if attempt + 1 < max_attempts:
+                                    await asyncio.sleep(0.8)
                             menu_items = parse_menu_from_html(
-                                resp.text, store_meta=store, promos_only=promos_only
+                                html, store_meta=store, promos_only=promos_only
                             )
+                            if store.get("_is_extra"):
+                                has_any_promo = any(x.get("is_promo") for x in menu_items)
+                                store["has_promo"] = has_any_promo
+                                if has_any_promo and not store.get("promotions"):
+                                    pcts = [
+                                        int(x.get("discount_pct") or x.get("prime_discount_pct") or 0)
+                                        for x in menu_items
+                                    ]
+                                    best_pct = max(pcts) if pcts else 0
+                                    if best_pct > 0:
+                                        store["promotions"] = [
+                                            {
+                                                "type": "PERCENTAGE_DISCOUNT",
+                                                "benefit": f"-{best_pct}%",
+                                                "description": "на деякі продукти",
+                                                "is_prime": False,
+                                            }
+                                        ]
                             items.extend(menu_items)
                             menus_fetched += 1
                         except Exception as exc:
                             errors.append({"store": store["slug"], "error": str(exc)})
 
                 await asyncio.gather(*(_fetch_one(s) for s in targets))
+
+        for r in restaurants:
+            r.pop("_is_extra", None)
+        promo_restaurants = [r for r in restaurants if r.get("has_promo")]
 
         items.sort(
             key=lambda x: (

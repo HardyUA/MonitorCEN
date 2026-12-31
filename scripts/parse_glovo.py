@@ -22,7 +22,7 @@ def main() -> None:
     parser.add_argument(
         "--max-stores",
         type=int,
-        default=50,
+        default=250,
         help="Max store menus to fetch (0 = restaurants only)",
     )
     parser.add_argument(
@@ -38,18 +38,24 @@ def main() -> None:
     parser.add_argument(
         "--subtypes",
         action="store_true",
-        help="Also crawl cuisine ?type=... filter pages to discover more restaurants",
+        default=True,
+        help="Crawl cuisine ?type=... filter pages (enabled by default)",
+    )
+    parser.add_argument(
+        "--no-subtypes",
+        action="store_true",
+        help="Disable crawling cuisine ?type=... filter pages",
     )
     parser.add_argument(
         "--max-subtypes",
         type=int,
-        default=8,
-        help="Max cuisine subtype pages to scan when --subtypes is enabled",
+        default=30,
+        help="Max cuisine subtype pages to scan",
     )
     parser.add_argument(
         "--concurrency",
         type=int,
-        default=5,
+        default=3,
         help="Concurrent store menu requests",
     )
     args = parser.parse_args()
@@ -61,7 +67,7 @@ def main() -> None:
             max_stores=args.max_stores,
             only_promo_stores=not args.all_stores,
             promos_only=not args.all_items,
-            include_subtypes=args.subtypes,
+            include_subtypes=args.subtypes and not args.no_subtypes,
             max_subtypes=args.max_subtypes,
             concurrency=args.concurrency,
         )

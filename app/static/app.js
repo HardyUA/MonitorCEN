@@ -1948,6 +1948,13 @@ function getRestaurantMaxDiscount(r) {
   return maxPct;
 }
 
+function glovoMatchesCuisine(obj, selectedCuisine) {
+  if (!selectedCuisine) return true;
+  if (!obj) return false;
+  if (obj.cuisine === selectedCuisine) return true;
+  return Array.isArray(obj.cuisines) && obj.cuisines.includes(selectedCuisine);
+}
+
 function populateGlovoSelects() {
   const restaurants = (state.glovoData && state.glovoData.restaurants) || [];
   const dishCounts = getGlovoDishCounts();
@@ -1955,9 +1962,14 @@ function populateGlovoSelects() {
   const storeSel = $("#glovoStoreSelect");
   if (cuisineSel) {
     const prev = cuisineSel.value;
-    const cuisines = [...new Set(restaurants.map((r) => r.cuisine).filter(Boolean))].sort((a, b) =>
-      a.localeCompare(b, "uk")
-    );
+    const cuisineSet = new Set();
+    for (const r of restaurants) {
+      if (r.cuisine) cuisineSet.add(r.cuisine);
+      if (Array.isArray(r.cuisines)) {
+        for (const c of r.cuisines) if (c) cuisineSet.add(c);
+      }
+    }
+    const cuisines = [...cuisineSet].sort((a, b) => a.localeCompare(b, "uk"));
     cuisineSel.innerHTML =
       `<option value="">Все кухни (${cuisines.length})</option>` +
       cuisines.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
@@ -2074,7 +2086,7 @@ function getFilteredGlovoDishes() {
 
   const filtered = items.filter((it) => {
     const st = storeMap.get(it.store_slug);
-    if (cuisine && (it.cuisine || st?.cuisine || "") !== cuisine) return false;
+    if (cuisine && !glovoMatchesCuisine(it, cuisine) && !glovoMatchesCuisine(st, cuisine)) return false;
     if (storeSlug && it.store_slug !== storeSlug) return false;
     if (maxPrice > 0 && Number(it.price || 0) > maxPrice) return false;
     if (state.glovoFreeDelivery && !(st && st.free_delivery)) return false;
@@ -2122,7 +2134,7 @@ function getFilteredGlovoRestaurants() {
   const sort = $("#glovoSortSelect")?.value || "promo_first";
 
   const filtered = restaurants.filter((r) => {
-    if (cuisine && (r.cuisine || "") !== cuisine) return false;
+    if (cuisine && !glovoMatchesCuisine(r, cuisine)) return false;
     if (state.glovoFreeDelivery && !r.free_delivery) return false;
     if (state.glovoHotOnly && getRestaurantMaxDiscount(r) < 30) return false;
     if (q) {
