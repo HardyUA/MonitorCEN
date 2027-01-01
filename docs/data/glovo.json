@@ -1,19 +1,11 @@
 {
-  "scraped_at": "2026-12-31T20:48:35.860875+00:00",
+  "scraped_at": "2027-01-01T02:23:35.524242+00:00",
   "source": "glovo",
   "category_url": "https://glovoapp.com/uk/ua/kyiv-right-bank/categories/yizha_1",
-  "total_restaurants": 339,
-  "promo_restaurants": 118,
-  "menus_fetched": 56,
+  "total_restaurants": 338,
+  "promo_restaurants": 102,
+  "menus_fetched": 51,
   "errors": [
-    {
-      "store": "rukola-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
-      "store": "glovo-food",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/glovo-food'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
     {
       "store": "bagata-hata-kie",
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/bagata-hata-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
@@ -21,14 +13,6 @@
     {
       "store": "kiyivske-bistro-kie",
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/kiyivske-bistro-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
-      "store": "ma-food-kie1",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/ma-food-kie1'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
-      "store": "gaj-yulij-pizza-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/gaj-yulij-pizza-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
       "store": "mamo-ya-v-shaptsi",
@@ -55,12 +39,12 @@
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/pinza-vid-miastoria-ki'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
-      "store": "mafia-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/mafia-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
       "store": "thepizza-kie",
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/thepizza-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
+    },
+    {
+      "store": "glovo-food",
+      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/glovo-food'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
       "store": "pizzalove-kie",
@@ -75,14 +59,6 @@
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/monpark-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
-      "store": "china-hi-na-podoli-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/china-hi-na-podoli-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
-      "store": "marramarra-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/marramarra-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
       "store": "tokio-rolls-kie",
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/tokio-rolls-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
@@ -91,20 +67,12 @@
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/lechu-lukyanivka-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
-      "store": "yaponskij-pryvit-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/yaponskij-pryvit-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
-      "store": "thailand-hi-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/thailand-hi-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
+      "store": "fog-factory",
+      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/fog-factory'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
       "store": "shanhaykiy-kit-kie",
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/shanhaykiy-kit-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
-      "store": "fog-factory",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/fog-factory'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
       "store": "panda-ist-bambyk-kie",
@@ -183,10 +151,6 @@
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/doner-market-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
-      "store": "bile-suhe-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/bile-suhe-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
       "store": "vino-vino-kie",
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/vino-vino-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
@@ -223,10 +187,6 @@
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/georgia-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
     {
-      "store": "mamagochi-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/mamagochi-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
       "store": "hamardzhobabro-kie",
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/hamardzhobabro-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     },
@@ -249,10 +209,6 @@
     {
       "store": "sushi-point-kie",
       "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/sushi-point-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
-    },
-    {
-      "store": "supchik-kie",
-      "error": "Client error '403 Forbidden' for url 'https://glovoapp.com/uk/ua/kyiv-right-bank/stores/supchik-kie'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/403"
     }
   ],
   "total_items": 0,
@@ -477,15 +433,8 @@
       "base_delivery_fee": "9,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Бургери"
       ]
@@ -606,15 +555,8 @@
       "base_delivery_fee": "9,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Грузинська"
       ]
@@ -905,15 +847,8 @@
       "base_delivery_fee": "9,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "BASKET_PERCENTAGE",
-          "benefit": "-30%",
-          "description": "при замовленні понад 385 ₴",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Грузинська"
       ]
@@ -1036,15 +971,8 @@
       "base_delivery_fee": "39,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-35%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Алкоголь"
       ]
@@ -1393,27 +1321,6 @@
       ]
     },
     {
-      "id": "131183",
-      "slug": "okkocafe-kie",
-      "name": "OKKO CAFÉ",
-      "url": "https://glovoapp.com/uk/ua/kyiv-right-bank/stores/okkocafe-kie",
-      "cuisine": "Фаст-фуд",
-      "rating": "87%",
-      "votes": "(10)",
-      "eta": "30-40 хв",
-      "delivery_fee": "Безкоштовно",
-      "base_delivery_fee": "39,00 ₴",
-      "free_delivery": true,
-      "in_store_prices": true,
-      "promotions": [],
-      "has_promo": false,
-      "cuisines": [
-        "Фаст-фуд",
-        "Бургери",
-        "Піца"
-      ]
-    },
-    {
       "id": "509180",
       "slug": "doner-time-kie",
       "name": "Doner Time",
@@ -1602,15 +1509,8 @@
       "base_delivery_fee": "29,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Фаст-фуд",
         "Американська",
@@ -2489,6 +2389,26 @@
       ]
     },
     {
+      "id": "442361",
+      "slug": "aktsiia-burher-kie",
+      "name": "Акція Бургер",
+      "url": "https://glovoapp.com/uk/ua/kyiv-right-bank/stores/aktsiia-burher-kie",
+      "cuisine": "Фаст-фуд",
+      "rating": "--",
+      "votes": "",
+      "eta": "30-40 хв",
+      "delivery_fee": "Безкоштовно",
+      "base_delivery_fee": "109,00 ₴",
+      "free_delivery": true,
+      "in_store_prices": true,
+      "promotions": [],
+      "has_promo": false,
+      "cuisines": [
+        "Фаст-фуд",
+        "Бургери"
+      ]
+    },
+    {
       "id": "550601",
       "slug": "marchuk-hlib-kie",
       "name": "Марчук Хліб",
@@ -2747,21 +2667,8 @@
       "base_delivery_fee": "89,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        },
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
-          "description": "з Prime",
-          "is_prime": true
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Бургери",
         "Піца",
@@ -2835,25 +2742,6 @@
       ]
     },
     {
-      "id": "442361",
-      "slug": "aktsiia-burher-kie",
-      "name": "Акція Бургер",
-      "url": "https://glovoapp.com/uk/ua/kyiv-right-bank/stores/aktsiia-burher-kie",
-      "cuisine": "Бургери",
-      "rating": "--",
-      "votes": "",
-      "eta": "30-40 хв",
-      "delivery_fee": "Безкоштовно",
-      "base_delivery_fee": "109,00 ₴",
-      "free_delivery": true,
-      "in_store_prices": true,
-      "promotions": [],
-      "has_promo": false,
-      "cuisines": [
-        "Бургери"
-      ]
-    },
-    {
       "id": "217469",
       "slug": "gremio-grill-kie",
       "name": "Gremio Grill / Греміо Гриль",
@@ -2866,21 +2754,8 @@
       "base_delivery_fee": "109,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-10%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        },
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
-          "description": "з Prime",
-          "is_prime": true
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Бургери",
         "Шаурма"
@@ -3819,15 +3694,8 @@
       "base_delivery_fee": "59,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Європейська",
         "Шаурма"
@@ -4414,15 +4282,8 @@
       "base_delivery_fee": "69,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Українська"
       ]
@@ -4440,21 +4301,8 @@
       "base_delivery_fee": "79,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        },
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
-          "description": "з Prime",
-          "is_prime": true
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Українська"
       ]
@@ -4938,21 +4786,8 @@
       "base_delivery_fee": "69,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        },
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
-          "description": "з Prime",
-          "is_prime": true
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Піца",
         "Суші"
@@ -5620,21 +5455,8 @@
       "base_delivery_fee": "29,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-10%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        },
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
-          "description": "з Prime",
-          "is_prime": true
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Азіатська"
       ]
@@ -5884,21 +5706,8 @@
       "base_delivery_fee": "59,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-10%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        },
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
-          "description": "з Prime",
-          "is_prime": true
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Азіатська",
         "Суші"
@@ -5936,21 +5745,8 @@
       "base_delivery_fee": "69,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-10%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        },
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
-          "description": "з Prime",
-          "is_prime": true
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Азіатська"
       ]
@@ -6245,7 +6041,7 @@
       "promotions": [
         {
           "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-25%",
+          "benefit": "-20%",
           "description": "на деякі продукти",
           "is_prime": false
         }
@@ -6912,7 +6708,7 @@
       "promotions": [
         {
           "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-15%",
+          "benefit": "-20%",
           "description": "на деякі продукти",
           "is_prime": false
         }
@@ -7030,15 +6826,8 @@
       "base_delivery_fee": "49,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "FLAT_PRODUCT",
-          "benefit": "Промоакція на деякі продукти",
-          "description": "",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Алкоголь"
       ]
@@ -7212,6 +7001,25 @@
       ]
     },
     {
+      "id": "254562",
+      "slug": "pyvna-gavan-kie",
+      "name": "Pyvna Gavan / Пивна Гавань",
+      "url": "https://glovoapp.com/uk/ua/kyiv-right-bank/stores/pyvna-gavan-kie",
+      "cuisine": "Алкоголь",
+      "rating": "100%",
+      "votes": "(25)",
+      "eta": "30-40 хв",
+      "delivery_fee": "Безкоштовно",
+      "base_delivery_fee": "69,00 ₴",
+      "free_delivery": true,
+      "in_store_prices": true,
+      "promotions": [],
+      "has_promo": false,
+      "cuisines": [
+        "Алкоголь"
+      ]
+    },
+    {
       "id": "158232",
       "slug": "the-dealer-bottle-shop-kie",
       "name": "The Dealer | Craft Beer Bottle Shop",
@@ -7276,25 +7084,6 @@
       "cuisine": "Алкоголь",
       "rating": "100%",
       "votes": "(29)",
-      "eta": "30-40 хв",
-      "delivery_fee": "Безкоштовно",
-      "base_delivery_fee": "69,00 ₴",
-      "free_delivery": true,
-      "in_store_prices": true,
-      "promotions": [],
-      "has_promo": false,
-      "cuisines": [
-        "Алкоголь"
-      ]
-    },
-    {
-      "id": "254562",
-      "slug": "pyvna-gavan-kie",
-      "name": "Pyvna Gavan / Пивна Гавань",
-      "url": "https://glovoapp.com/uk/ua/kyiv-right-bank/stores/pyvna-gavan-kie",
-      "cuisine": "Алкоголь",
-      "rating": "96%",
-      "votes": "(35)",
       "eta": "30-40 хв",
       "delivery_fee": "Безкоштовно",
       "base_delivery_fee": "69,00 ₴",
@@ -7666,15 +7455,8 @@
       "base_delivery_fee": "89,00 ₴",
       "free_delivery": true,
       "in_store_prices": true,
-      "promotions": [
-        {
-          "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
-          "description": "на деякі продукти",
-          "is_prime": false
-        }
-      ],
-      "has_promo": true,
+      "promotions": [],
+      "has_promo": false,
       "cuisines": [
         "Грузинська"
       ]
@@ -7747,7 +7529,7 @@
       "promotions": [
         {
           "type": "PERCENTAGE_DISCOUNT",
-          "benefit": "-20%",
+          "benefit": "-15%",
           "description": "на деякі продукти",
           "is_prime": false
         }
